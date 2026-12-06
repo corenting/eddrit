@@ -292,11 +292,13 @@ def _items(
             tree = dict(tree)
             tree["node"] = dict(node)
             reply = trees[i + 1] if i + 1 < len(trees) else None
+            tree_depth = tree.get("depth")
+            reply_depth = reply.get("depth") if isinstance(reply, dict) else None
             if (
                 isinstance(reply, dict)
-                and reply.get("depth") is not None
-                and tree.get("depth") is not None
-                and reply.get("depth") == tree.get("depth") + 1
+                and reply_depth is not None
+                and tree_depth is not None
+                and reply_depth == tree_depth + 1
             ):
                 tree["node"]["id"] = reply.get("parentId")
         item = _comment_item(tree, post_id, subreddit, is_user)
@@ -905,13 +907,13 @@ def _pipe_table(node: dict, media: Any) -> str | None:
 
 def _table(node: dict, media: Any) -> str:
     def align(header: Any) -> str:
-        if not isinstance(header, dict):
+        if not isinstance(header, dict) or not isinstance(header.get("a"), str):
             return ""
         return {
             "L": ' align="left"',
             "C": ' align="center"',
             "R": ' align="right"',
-        }.get(header.get("a"), "")
+        }.get(header["a"], "")
 
     headers = node.get("h") or []
     out = "<table><thead><tr>"

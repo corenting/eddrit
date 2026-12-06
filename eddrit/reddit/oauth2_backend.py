@@ -8,12 +8,15 @@ identity headers (see utils/oauth.py) and whose transport is shared
 (see utils/httpx.py).
 """
 
+from collections.abc import Iterable
+from dataclasses import asdict
 from typing import Any
 
 import httpx
 
 from eddrit import models
 from eddrit.constants import REDDIT_BASE_API_URL
+from eddrit.exceptions import ContentCannotBeViewedError, WikiPageNotFoundError
 from eddrit.reddit import parser
 
 
@@ -193,6 +196,57 @@ class OAuth2MobileBackend:
             f"{REDDIT_BASE_API_URL}/user/{name}/about/.json", params={"raw_json": 1}
         )
         return parser.parse_user_information(res.json())
+
+    async def get_post(
+        self, subreddit_or_username: str, post_id: str, is_user: bool
+    ) -> models.PostWithComments:
+        """
+        Get a post with its comments in a subreddit or an user page.
+        """
+        url = self._get_url_for_post(subreddit_or_username, post_id, is_user)
+        res = await self._http_client.get(url, params={"raw_json": 1})
+
+        json_res = res.json()
+        post_children = json_res[0]["data"]["children"]
+        if not post_children:
+            raise ContentCannotBeViewedError(404, "Post not found")
+        post = parser.parse_post(post_children[0]["data"])
+
+        return models.PostWithComments(
+            **asdict(post), comments=parser.parse_comments_tree(json_res[1]["data"])
+        )
+
+    async def get_comments(
+        self, subreddit: str, post_id: str, comment_id: str
+    ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
+        """
+        Get the comments tree below a comment (comment permalink).
+        """
+        res = await self._http_client.get(
+            f"{REDDIT_BASE_API_URL}/r/{subreddit}/comments/{post_id}"
+            f"/comment/{comment_id}/.json",
+            params={"raw_json": 1},
+        )
+
+        return parser.parse_comments_tree(res.json()[1]["data"])
+
+    async def get_wiki_page(self, subreddit: str, page_name: str) -> models.WikiPage:
+        """
+        Get a wiki page of a subreddit.
+        """
+        res = await self._http_client.get(
+            f"{REDDIT_BASE_API_URL}/r/{subreddit}/wiki/{page_name}.json",
+            params={"raw_json": 1},
+        )
+        json_content = res.json()
+        if "reason" in json_content:
+            raise WikiPageNotFoundError(status_code=404)
+
+        content = parser.clean_content(json_content["data"]["content_html"])
+
+        return models.WikiPage(
+            content_html=content, page_name=page_name, subreddit_name=subreddit
+        )
 
     def _get_url_for_post(self, subreddit: str, post_id: str, is_user: bool):
         """

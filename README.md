@@ -44,4 +44,5 @@ eddrit is inspired by [Nitter](https://github.com/zedeus/nitter), an alternative
 - [dash.js](https://github.com/Dash-Industry-Forum/dash.js) for DASH video playback
 - [Pico.css](https://picocss.com/) as the CSS framework
 - [redlib](https://github.com/redlib-org/redlib) for the Android app spoofing code
+- [redlib (Nachtalb's fork)](https://github.com/Nachtalb/redlib) for the authentication code (Android app spoofing, Safari fingerprint probes, OAuth scopes and app versions, etc.)
 - [Video.js](https://videojs.com/) for video playback

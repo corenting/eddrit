@@ -36,7 +36,7 @@
 # Version 0.14.0
 
 - Add proxy support (via the `PROXY`) environment variable. This can be used to bypass
-IP-based blocks, for example if proxying the instance through Cloudflare WARP.
+  IP-based blocks, for example if proxying the instance through Cloudflare WARP.
 
 # Version 0.13.0
 
@@ -60,7 +60,7 @@ IP-based blocks, for example if proxying the instance through Cloudflare WARP.
 # Version 0.10.2
 
 - Prefix URLs for static (icons, JS etc.) with the app version to facilitate caching static directory
-when deploying eddrit
+  when deploying eddrit
 
 # Version 0.10.1
 
@@ -71,11 +71,11 @@ when deploying eddrit
 - Add support for galleries with GIFs
 - Better links previews when sharing links for posts with GIFs or videos
 - Various fixes:
-    - Fix Firefox loading the pictures from all the posts in a subreddit or user posts list view, even if they were hidden.
-    - Fix comments sometimes overflowing on mobile, which resulted in an horizontal scroll appearing
-    - Fix some Twitch links displayed as pictures instead of using the embedded player
-    - On posts with a pictures gallery, only load the image from the current tab, and not all of them and fix the previous button being enabled on the first picture
-    - On a user page, fix links to comments on "Full comments" links
+  - Fix Firefox loading the pictures from all the posts in a subreddit or user posts list view, even if they were hidden.
+  - Fix comments sometimes overflowing on mobile, which resulted in an horizontal scroll appearing
+  - Fix some Twitch links displayed as pictures instead of using the embedded player
+  - On posts with a pictures gallery, only load the image from the current tab, and not all of them and fix the previous button being enabled on the first picture
+  - On a user page, fix links to comments on "Full comments" links
 
 # Version 0.9.6
 

@@ -11,8 +11,7 @@ init:
 format:
 	$(EXEC_WRAPPER) $(PYTHON) ruff format $(SRC)
 	$(EXEC_WRAPPER) $(PYTHON) ruff check --fix $(SRC)
-	$(EXEC_WRAPPER) biome format --write .
-	$(EXEC_WRAPPER) biome check --write .
+	$(EXEC_WRAPPER) biome check --write --unsafe .
 
 
 .PHONY: style

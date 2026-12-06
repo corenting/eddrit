@@ -32,7 +32,7 @@ function isFavorite(subredditName) {
 
 function toggleFavoriteTextButton(isFav) {
 	const favoriteElement = document.getElementById(FAVORITE_LINK_ID);
-	favoriteElement.innerText = isFav
+	favoriteElement.textContent = isFav
 		? "Remove from favorites"
 		: "Add to favorites";
 }

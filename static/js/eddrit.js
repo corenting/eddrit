@@ -18,7 +18,7 @@ function togglePostVisibility(postId) {
 
 	if (rootElement.style.display === "none") {
 		rootElement.style.display = "inherit";
-		buttonLink.innerText = "-";
+		buttonLink.textContent = "-";
 
 		// Get content HTML from template and copy it to append
 		const contentTemplate = document.getElementById(
@@ -31,7 +31,7 @@ function togglePostVisibility(postId) {
 		setupVideo(document.getElementById(`video-${postId}`));
 	} else {
 		rootElement.style.display = "none";
-		buttonLink.innerText = "+";
+		buttonLink.textContent = "+";
 
 		// Destroy content
 		const content = document.getElementById(`content-${postId}-preview`);
@@ -55,11 +55,11 @@ function toggleCommentVisibility(commentId) {
 	if (contentElement.style.display === "none") {
 		contentElement.style.display = "unset";
 		childrenElement.style.display = "unset";
-		toggleElement.innerText = "[-]";
+		toggleElement.textContent = "[-]";
 	} else {
 		contentElement.style.display = "none";
 		childrenElement.style.display = "none";
-		toggleElement.innerText = "[+]";
+		toggleElement.textContent = "[+]";
 	}
 }
 

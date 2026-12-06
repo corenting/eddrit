@@ -4,9 +4,13 @@ first backend implementing the needed capability protocol, falling back
 to the next one on error.
 
 Backends are ordered: the OAuth2 mobile backend is tried first, and the
-GraphQL backend follows, as some JSON API paths are blocked even for
-the fake-mobile-app identity. All backends share the same httpx client,
-so they share the OAuth identity headers, cookies and transport.
+GraphQL backend follows for the calls it serves. Post pages with
+comments, comment trees and wiki pages are GraphQL-only: Reddit blocks
+those JSON paths for the anonymous app token whatever the client, so
+the OAuth2 backend does not implement them (as redlib found, see the
+default endpoint orders in its backends/mod.rs). All backends share the
+same httpx client, so they share the OAuth identity headers, cookies
+and transport.
 """
 
 import typing

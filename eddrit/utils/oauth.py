@@ -126,12 +126,6 @@ async def oauth_before_request(
     for header_name, header_value in new_headers.items():
         request.headers[header_name] = header_value
 
-    # For multi subreddits, the user-agent doesn't work so tweak it
-    if "+" in request.url.path:
-        request.headers["User-Agent"] = request.headers["User-Agent"].replace(
-            "Android", "Amdroid"
-        )
-
 
 def _get_login_headers_from_cache() -> dict[str, Any]:
     """

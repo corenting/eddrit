@@ -14,24 +14,51 @@ from eddrit.exceptions import RateLimitedError
 from eddrit.utils.httpx import get_httpx_transport
 
 OFFICIAL_ANDROID_OAUTH_ID = "ohXpoqrZYub1kg"
+# App versions taken from redlib (src/oauth_resources.rs)
 OFFICIAL_ANDROID_APP_VERSIONS = [
-    "Version 2024.35.0/Build 1857451",
-    "Version 2024.34.0/Build 1837909",
-    "Version 2024.33.0/Build 1819908",
-    "Version 2024.32.1/Build 1813258",
-    "Version 2024.32.0/Build 1809095",
-    "Version 2024.31.0/Build 1786202",
-    "Version 2024.30.0/Build 1770787",
-    "Version 2024.29.0/Build 1747562",
-    "Version 2024.28.1/Build 1741165",
-    "Version 2024.28.0/Build 1737665",
-    "Version 2024.26.1/Build 1717435",
-    "Version 2024.26.1/Build 1717435",
-    "Version 2024.26.0/Build 1710470",
+    "Version 2026.42.0/Build 2642021",
+    "Version 2026.42.0/Build 2642020",
+    "Version 2026.42.0/Build 2642001",
+    "Version 2026.41.0/Build 2641081",
+    "Version 2026.41.0/Build 2641080",
+    "Version 2026.41.0/Build 2641021",
+    "Version 2026.40.0/Build 2640091",
+    "Version 2026.40.0/Build 2640090",
+    "Version 2026.40.0/Build 2640041",
+    "Version 2026.40.0/Build 2640011",
+    "Version 2026.39.1/Build 2639070",
+    "Version 2026.39.0/Build 2639041",
+    "Version 2026.39.0/Build 2639040",
+    "Version 2026.39.0/Build 2639031",
+    "Version 2026.39.0/Build 2639021",
+    "Version 2026.39.0/Build 2639001",
+    "Version 2026.38.0/Build 2638050",
+    "Version 2026.38.0/Build 2638001",
+    "Version 2026.37.0/Build 2637051",
+    "Version 2026.37.0/Build 2637050",
+    "Version 2026.37.0/Build 2637021",
+    "Version 2026.36.0/Build 2636090",
+    "Version 2026.36.0/Build 2636081",
+    "Version 2026.35.0/Build 2635091",
+    "Version 2026.35.0/Build 2635071",
+    "Version 2026.35.0/Build 2635001",
+    "Version 2026.34.0/Build 2634011",
+    "Version 2026.33.2/Build 2633220",
+]
+# MANUFACTURER;MODEL, as the official app sends it in Device-Name
+OFFICIAL_ANDROID_DEVICE_NAMES = [
+    "samsung;SM-S921B",
+    "samsung;SM-S928B",
+    "samsung;SM-A556B",
+    "Google;Pixel 8",
+    "Google;Pixel 9 Pro",
+    "Google;Pixel 7a",
+    "OnePlus;CPH2581",
+    "Xiaomi;23127PN0CG",
 ]
 
 _valkey_key_version = (
-    "3"  # to bump if the auth mechanism change to not reuse already cached values
+    "4"  # to bump if the auth mechanism change to not reuse already cached values
 )
 _valkey_connection_pool = valkey.ConnectionPool.from_url(url=VALKEY_URL)
 _valkey_login_lock_key = f"oauth_login_lock_v{_valkey_key_version}"
@@ -125,20 +152,24 @@ def oauth_login() -> None:
         # Generate identity: unique ID + random user-agent
         unique_uuid = str(uuid4())
         android_app_version = random.choice(OFFICIAL_ANDROID_APP_VERSIONS)  # noqa: S311
-        android_version = random.choice(range(9, 15))  # noqa: S311
-        qos = f"{random.uniform(1.0, 100):.3f}"  # noqa: S311
+        android_version = random.choice(range(12, 17))  # noqa: S311
+        qos = f"down-rate-mbps={random.uniform(1, 100):.3f}"  # noqa: S311
         video_codecs = "available-codecs=video/avc, video/hevc"
         if random.choice([0, 1]) == 1:  # noqa: S311
             video_codecs += ", video/x-vnd.on2.vp9"
 
         common_headers = {
             "User-Agent": f"Reddit/{android_app_version}/Android {android_version}",
-            "x-reddit-retry": "algo=no-retries",
+            "x-reddit-retry": "attempt=0, max=3",
             "x-reddit-compression": "1",
             "x-reddit-qos": qos,
             "x-reddit-media-codecs": video_codecs,
             "Client-Vendor-Id": unique_uuid,
             "X-Reddit-Device-Id": unique_uuid,
+            "X-Dev-Ad-Id": str(uuid4()),
+            "Device-Name": random.choice(OFFICIAL_ANDROID_DEVICE_NAMES),  # noqa: S311
+            "Accept-Language": "en-US",
+            "X-Reddit-Http-QoS": "GOOD",
         }
         logger.debug(
             f"Generated headers for official Android app login: {common_headers}"
@@ -157,7 +188,7 @@ def oauth_login() -> None:
                 "Authorization": f"Basic {standard_b64encode(id_to_encode.encode()).decode()}",
                 **common_headers,
             },
-            json={"scopes": ["*", "email", "pii"]},
+            json={"scopes": ["*", "email", "pii", "adsread", "adsedit"]},
         )
 
         if res.is_success:

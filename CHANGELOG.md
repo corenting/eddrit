@@ -1,5 +1,6 @@
-# Version 0.20.0 (not released yet)
+# Version 0.20.0
 
+- Update auth/spoofing code thanks to redlib (Nachtalb's fork) to fix Reddit blocks for now
 - Add setting to tweak line height
 
 # Version 0.19.0

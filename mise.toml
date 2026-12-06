@@ -1,5 +1,5 @@
 [tools]
 "node" = "26"
 "npm:@biomejs/biome" = "2.6.10"
-"pipx:poetry" = "latest"
+"pipx:poetry" = "2.5.1"
 "python" = "3.14"

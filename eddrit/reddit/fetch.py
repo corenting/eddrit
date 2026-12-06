@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from dataclasses import asdict
+from typing import Any
 
 import httpx
 
@@ -117,7 +118,7 @@ def _get_url_and_query_parameters_for_subreddit_or_user(
         else _get_subreddit_name_for_path(subreddit_or_username)
     )
 
-    query_params = {"raw_json": 1}
+    query_params: dict[str, Any] = {"raw_json": 1}
     if is_user:
         url = f"{REDDIT_BASE_API_URL}/{path_part}/{name_for_path}/.json"
         query_params["t"] = sorting_period.value

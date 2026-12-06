@@ -1,6 +1,6 @@
 from eddrit import models
-from eddrit.reddit.fetch import (
-    _get_url_and_query_parameters_for_subreddit_or_user,
+from eddrit.reddit.oauth2_backend import (
+    get_url_and_query_parameters_for_subreddit_or_user,
 )
 
 
@@ -9,7 +9,7 @@ def _pagination() -> models.Pagination:
 
 
 def _get_url(subreddit: str) -> str:
-    url, _ = _get_url_and_query_parameters_for_subreddit_or_user(
+    url, _ = get_url_and_query_parameters_for_subreddit_or_user(
         subreddit,
         models.SubredditSortingMode.HOT,
         _pagination(),
@@ -38,7 +38,7 @@ def test_popular_unchanged() -> None:
 
 
 def test_user_pages_are_not_encoded() -> None:
-    url, _ = _get_url_and_query_parameters_for_subreddit_or_user(
+    url, _ = get_url_and_query_parameters_for_subreddit_or_user(
         "spez",
         models.UserSortingMode.NEW,
         _pagination(),

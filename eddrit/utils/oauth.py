@@ -107,15 +107,16 @@ async def oauth_before_request(
     # Add the Android official app headers
     request.headers.update(_get_login_headers_from_cache())
 
-    # Add other headers
-    request.headers.update(
-        {
-            "Content-Type": "application/json; charset=UTF-8",
-            "Accept-Encoding": "gzip" if request.method == "GET" else "identity",
-            "Cookie": "",
-            "Host": REDDIT_BASE_API_URL_HOST,
-        }
-    )
+    # Add other headers. The Host header is only forced for requests to
+    # the JSON API host, so requests to the GraphQL host keep theirs.
+    other_headers = {
+        "Content-Type": "application/json; charset=UTF-8",
+        "Accept-Encoding": "gzip" if request.method == "GET" else "identity",
+        "Cookie": "",
+    }
+    if request.url.host == REDDIT_BASE_API_URL_HOST:
+        other_headers["Host"] = REDDIT_BASE_API_URL_HOST
+    request.headers.update(other_headers)
 
     # Shuffle the headers
     initial_headers_list = list(request.headers.items())

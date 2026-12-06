@@ -4,10 +4,12 @@ from json import JSONDecodeError
 
 import httpx
 import valkey
+from curl_cffi.const import CurlHttpVersion
 from httpx_curl_cffi import AsyncCurlTransport, CurlTransport
 from loguru import logger
 
 from eddrit.config import VALKEY_URL
+from eddrit.constants import REDDIT_GQL_API_URL_HOST
 from eddrit.exceptions import (
     ContentCannotBeViewedError,
     RateLimitedError,
@@ -71,25 +73,42 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
 
     Needed as the impersonation profile is fixed at curl transport
     creation, so rotating the profile means replacing the transport.
+
+    Requests to the Reddit GraphQL host are routed to a dedicated
+    HTTP/1.1 transport, as Reddit answers that host with 403 over
+    HTTP/2.
     """
 
     def __init__(self, profile: str) -> None:
         self.profile = profile
         self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
+        self._gql_transport = AsyncCurlTransport(
+            impersonate=profile,
+            default_headers=True,
+            http_version=CurlHttpVersion.V1_1,
+        )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == REDDIT_GQL_API_URL_HOST:
+            return await self._gql_transport.handle_async_request(request)
         return await self._transport.handle_async_request(request)
 
     def swap(self, profile: str) -> None:
-        """Swap the underlying transport to impersonate another profile."""
+        """Swap the underlying transports to impersonate another profile."""
         logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
         self.profile = profile
         self._transport = AsyncCurlTransport(
             impersonate=profile, default_headers=True
         )
+        self._gql_transport = AsyncCurlTransport(
+            impersonate=profile,
+            default_headers=True,
+            http_version=CurlHttpVersion.V1_1,
+        )
 
     async def aclose(self) -> None:
         await self._transport.aclose()
+        await self._gql_transport.aclose()
 
 
 _async_transport: _SwappableAsyncTransport | None = None

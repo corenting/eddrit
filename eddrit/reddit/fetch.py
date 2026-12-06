@@ -8,13 +8,11 @@ after which this module disappears.
 """
 
 from collections.abc import Iterable
-from dataclasses import asdict
 
 import httpx
 
 from eddrit import models
-from eddrit.exceptions import ContentCannotBeViewedError, WikiPageNotFoundError
-from eddrit.reddit import graphql, parser
+from eddrit.reddit.graphql_backend import GraphQLBackend
 from eddrit.reddit.oauth2_backend import OAuth2MobileBackend
 
 
@@ -119,17 +117,8 @@ async def get_post(
     """
     # Reddit blocks anonymous JSON for comment pages, so fetch through
     # the GraphQL API
-    res = await graphql.get_post_and_comments(
-        http_client, subreddit_or_username, post_id, is_user=is_user
-    )
-
-    post_children = res[0]["data"]["children"]
-    if not post_children:
-        raise ContentCannotBeViewedError(404, "Post not found")
-    post = parser.parse_post(post_children[0]["data"])
-
-    return models.PostWithComments(
-        **asdict(post), comments=parser.parse_comments_tree(res[1]["data"])
+    return await GraphQLBackend(http_client).get_post(
+        subreddit_or_username, post_id, is_user
     )
 
 
@@ -150,17 +139,7 @@ async def get_wiki_page(
 ) -> models.WikiPage:
     # Reddit blocks anonymous JSON for wiki pages, so fetch through
     # the GraphQL API
-    json_content = await graphql.get_wiki_page_content(
-        http_client, subreddit, page_name
-    )
-    if "reason" in json_content:
-        raise WikiPageNotFoundError(status_code=404)
-
-    content = parser.clean_content(json_content["data"]["content_html"])
-
-    return models.WikiPage(
-        content_html=content, page_name=page_name, subreddit_name=subreddit
-    )
+    return await GraphQLBackend(http_client).get_wiki_page(subreddit, page_name)
 
 
 async def get_comments(
@@ -168,9 +147,9 @@ async def get_comments(
 ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
     # Reddit blocks anonymous JSON for comment pages, so fetch through
     # the GraphQL API
-    res = await graphql.get_comment_tree(http_client, subreddit, post_id, comment_id)
-
-    return parser.parse_comments_tree(res["data"])
+    return await GraphQLBackend(http_client).get_comments(
+        subreddit, post_id, comment_id
+    )
 
 
 async def get_user_information(

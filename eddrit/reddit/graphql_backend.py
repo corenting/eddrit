@@ -1,6 +1,6 @@
 """
-GraphQL fallback for the JSON API paths Reddit blocks for logged-out
-clients (post pages with comments and wiki pages).
+GraphQL backend for the JSON API paths Reddit blocks for logged-out
+clients (post pages with comments, comment trees and wiki pages).
 
 Uses Reddit's GraphQL API (gql-fed.reddit.com), which the official
 Android app uses and which answers the app-only OAuth token, and
@@ -16,12 +16,17 @@ import datetime
 import html
 import json
 import re
+from collections.abc import Iterable
+from dataclasses import asdict
 from typing import Any
 
 import httpx
 from loguru import logger
 
+from eddrit import models
 from eddrit.constants import REDDIT_GQL_API_URL
+from eddrit.exceptions import ContentCannotBeViewedError, WikiPageNotFoundError
+from eddrit.reddit import parser
 
 POST_COMMENTS_HASH = "314f29c2494fd78c7844ef2c6b09acb4bef5b37ab50b4ddc01691d6d5c8433f8"
 POSTS_BY_IDS_HASH = "0e471495bcba33554b6c540b3cf1cae23dd5432a8b741dddc7fd6717dc2520a7"
@@ -49,6 +54,64 @@ LINK_SCHEMES = [
     "ssh",
     "ts3server",
 ]
+
+
+class GraphQLBackend:
+    """
+    Reddit GraphQL API backend.
+
+    Implements the post-with-comments, comments-tree and wiki
+    capabilities, which Reddit blocks for logged-out clients on the
+    JSON API.
+    """
+
+    def __init__(self, http_client: httpx.AsyncClient) -> None:
+        self._http_client = http_client
+
+    async def get_post(
+        self, subreddit_or_username: str, post_id: str, is_user: bool
+    ) -> models.PostWithComments:
+        """
+        Get a post with its comments in a subreddit or an user page.
+        """
+        res = await get_post_and_comments(
+            self._http_client, subreddit_or_username, post_id, is_user=is_user
+        )
+
+        post_children = res[0]["data"]["children"]
+        if not post_children:
+            raise ContentCannotBeViewedError(404, "Post not found")
+        post = parser.parse_post(post_children[0]["data"])
+
+        return models.PostWithComments(
+            **asdict(post), comments=parser.parse_comments_tree(res[1]["data"])
+        )
+
+    async def get_comments(
+        self, subreddit: str, post_id: str, comment_id: str
+    ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
+        """
+        Get the comments tree below a comment (comment permalink).
+        """
+        res = await get_comment_tree(self._http_client, subreddit, post_id, comment_id)
+
+        return parser.parse_comments_tree(res["data"])
+
+    async def get_wiki_page(self, subreddit: str, page_name: str) -> models.WikiPage:
+        """
+        Get a wiki page of a subreddit.
+        """
+        json_content = await get_wiki_page_content(
+            self._http_client, subreddit, page_name
+        )
+        if "reason" in json_content:
+            raise WikiPageNotFoundError(status_code=404)
+
+        content = parser.clean_content(json_content["data"]["content_html"])
+
+        return models.WikiPage(
+            content_html=content, page_name=page_name, subreddit_name=subreddit
+        )
 
 
 async def get_post_and_comments(

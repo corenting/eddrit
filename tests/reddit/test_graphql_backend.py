@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from eddrit.reddit import graphql
+from eddrit.reddit import graphql_backend as graphql
 
 FIXTURES_DIR = Path(__file__).parent.parent / "fixtures" / "gql"
 

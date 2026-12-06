@@ -16,7 +16,7 @@ import httpx
 from loguru import logger
 
 from eddrit import models
-from eddrit.exceptions import ContentCannotBeViewedError
+from eddrit.exceptions import ContentCannotBeViewedError, RateLimitedError
 from eddrit.reddit.backend_protocols import (
     CommentsTreeProtocol,
     PostsListingProtocol,
@@ -33,13 +33,15 @@ from eddrit.reddit.oauth2_backend import OAuth2MobileBackend
 Backend = OAuth2MobileBackend | GraphQLBackend
 
 # Errors meaning the backend cannot serve the call, and the next backend
-# should be tried: transport failures, undecodable responses and Reddit
-# blocking the path for this backend. Definitive answers (not found,
-# banned, suspended, rate-limited...) are real answers: they are raised
-# as-is, without fallback.
+# should be tried: transport failures, undecodable responses, Reddit
+# blocking the path for this backend, and rate-limits and network-security
+# blocks, as the next backend may reach Reddit on another endpoint with
+# its own limits. Definitive answers (not found, banned, suspended...)
+# are real answers: they are raised as-is, without fallback.
 _FALLBACK_EXCEPTIONS: tuple[type[Exception], ...] = (
     httpx.HTTPError,
     ContentCannotBeViewedError,
+    RateLimitedError,
 )
 
 

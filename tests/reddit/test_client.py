@@ -6,6 +6,7 @@ import pytest
 from eddrit import models
 from eddrit.exceptions import (
     ContentCannotBeViewedError,
+    RateLimitedError,
     SubredditNotFoundError,
 )
 from eddrit.reddit.client import Backend, RedditClient
@@ -116,6 +117,37 @@ async def test_fallback_to_next_backend_on_blocked_content() -> None:
     )
 
     assert working.calls == 1
+
+
+@pytest.mark.anyio
+async def test_fallback_to_next_backend_on_rate_limit_or_block() -> None:
+    # A backend blocked by Reddit (network-security page or 429) hands
+    # over to the next backend, which may reach Reddit another way
+    failing_rate_limited = FakeListingBackend(error=RateLimitedError())
+    working = FakeListingBackend()
+
+    client = _client(failing_rate_limited, working)
+    await client.get_subreddit_or_user_posts(
+        "python",
+        _pagination(),
+        models.SubredditSortingMode.HOT,
+        models.SubredditSortingPeriod.DAY,
+        is_user=False,
+    )
+
+    assert failing_rate_limited.calls == 1
+    assert working.calls == 1
+
+
+@pytest.mark.anyio
+async def test_rate_limit_raised_when_no_other_backend_can_serve() -> None:
+    # Only one backend implements the wiki capability: the block is
+    # raised, there is nowhere to fall back
+    failing = FakeWikiBackend(error=RateLimitedError())
+
+    client = _client(failing)
+    with pytest.raises(RateLimitedError):
+        await client.get_wiki_page("python", "index")
 
 
 @pytest.mark.anyio

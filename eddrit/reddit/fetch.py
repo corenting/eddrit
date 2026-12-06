@@ -5,7 +5,8 @@ import httpx
 
 from eddrit import models
 from eddrit.constants import REDDIT_BASE_API_URL
-from eddrit.reddit import parser
+from eddrit.exceptions import ContentCannotBeViewedError, WikiPageNotFoundError
+from eddrit.reddit import graphql, parser
 
 
 async def get_frontpage_information() -> models.Subreddit:
@@ -202,13 +203,19 @@ async def get_post(
     """
     Get a post in a subreddit or an user page
     """
-    url = _get_url_for_post(subreddit_or_username, post_id, is_user)
-    res = await http_client.get(url, params={"raw_json": 1})
+    # Reddit blocks anonymous JSON for comment pages, so fetch through
+    # the GraphQL API
+    res = await graphql.get_post_and_comments(
+        http_client, subreddit_or_username, post_id, is_user=is_user
+    )
 
-    post = parser.parse_post(res.json()[0]["data"]["children"][0]["data"])
+    post_children = res[0]["data"]["children"]
+    if not post_children:
+        raise ContentCannotBeViewedError(404, "Post not found")
+    post = parser.parse_post(post_children[0]["data"])
 
     return models.PostWithComments(
-        **asdict(post), comments=parser.parse_comments_tree(res.json()[1]["data"])
+        **asdict(post), comments=parser.parse_comments_tree(res[1]["data"])
     )
 
 
@@ -230,10 +237,14 @@ async def get_post_rss(
 async def get_wiki_page(
     http_client: httpx.AsyncClient, subreddit: str, page_name: str
 ) -> models.WikiPage:
-    url = f"{REDDIT_BASE_API_URL}/r/{subreddit}/wiki/{page_name}.json"
-    res = await http_client.get(url, params={"raw_json": 1})
+    # Reddit blocks anonymous JSON for wiki pages, so fetch through
+    # the GraphQL API
+    json_content = await graphql.get_wiki_page_content(
+        http_client, subreddit, page_name
+    )
+    if "reason" in json_content:
+        raise WikiPageNotFoundError(status_code=404)
 
-    json_content = res.json()
     content = parser.clean_content(json_content["data"]["content_html"])
 
     return models.WikiPage(
@@ -244,10 +255,11 @@ async def get_wiki_page(
 async def get_comments(
     http_client: httpx.AsyncClient, subreddit: str, post_id: str, comment_id: str
 ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
-    url = f"{REDDIT_BASE_API_URL}/r/{subreddit}/comments/{post_id}/comments/{comment_id}/.json"
-    res = await http_client.get(url, params={"raw_json": 1})
+    # Reddit blocks anonymous JSON for comment pages, so fetch through
+    # the GraphQL API
+    res = await graphql.get_comment_tree(http_client, subreddit, post_id, comment_id)
 
-    return parser.parse_comments_tree(res.json()[1]["data"])
+    return parser.parse_comments_tree(res["data"])
 
 
 async def _get_posts_for_url(

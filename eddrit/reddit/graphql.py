@@ -52,7 +52,7 @@ LINK_SCHEMES = [
 
 
 async def get_post_and_comments(
-    http_client: httpx.AsyncClient, subreddit: str, post_id: str
+    http_client: httpx.AsyncClient, subreddit: str, post_id: str, is_user: bool = False
 ) -> list:
     """
     Get a post and its comments, as the JSON API does for a post page.
@@ -61,18 +61,22 @@ async def get_post_and_comments(
     """
     post, (comments, info) = await asyncio.gather(
         _posts_by_ids(http_client, [f"t3_{post_id}"]),
-        _comments(http_client, subreddit, post_id),
+        _comments(http_client, subreddit, post_id, is_user=is_user),
     )
     # PostsByIds drops posts their author deleted; PostComments still has the title
     if not post["data"]["children"]:
-        deleted = _deleted_post(info, subreddit, post_id)
+        deleted = _deleted_post(info, subreddit, post_id, is_user=is_user)
         if deleted is not None:
             post = _listing([deleted])
     return [post, _listing(comments)]
 
 
 async def get_comment_tree(
-    http_client: httpx.AsyncClient, subreddit: str, post_id: str, comment_id: str
+    http_client: httpx.AsyncClient,
+    subreddit: str,
+    post_id: str,
+    comment_id: str,
+    is_user: bool = False,
 ) -> dict:
     """
     Get the comment tree starting at the given comment, as the JSON API
@@ -80,8 +84,10 @@ async def get_comment_tree(
 
     Returns the comments listing of the JSON API response.
     """
-    (_, info) = await _comments(http_client, subreddit, post_id, comment_id=comment_id)
-    return _listing(_comment_forest(info, post_id, subreddit))
+    (_, info) = await _comments(
+        http_client, subreddit, post_id, comment_id=comment_id, is_user=is_user
+    )
+    return _listing(_comment_forest(info, post_id, subreddit, is_user))
 
 
 async def get_wiki_page_content(
@@ -188,6 +194,7 @@ async def _comments(
     post_id: str,
     comment_id: str | None = None,
     sort: str = "confidence",
+    is_user: bool = False,
 ) -> tuple[list, dict]:
     """
     Get the comments of a post, nested, and the post as PostComments sees it.
@@ -212,22 +219,26 @@ async def _comments(
         raise RuntimeError(  # noqa: TRY004
             f"No post info in PostComments response: {response.get('errors')}"
         )
-    return _comment_forest(info, post_id, subreddit), info
+    return _comment_forest(info, post_id, subreddit, is_user), info
 
 
-def _comment_forest(info: dict, post_id: str, subreddit: str) -> list:
+def _comment_forest(
+    info: dict, post_id: str, subreddit: str, is_user: bool = False
+) -> list:
     """The nested comments of a PostComments response."""
     trees = (info.get("commentForest") or {}).get("trees")
     if not isinstance(trees, list):
         raise RuntimeError("No comments in PostComments response")  # noqa: TRY004
-    return _nest(_items(trees, post_id, subreddit))
+    return _nest(_items(trees, post_id, subreddit, is_user))
 
 
 def _listing(children: list) -> dict:
     return {"kind": "Listing", "data": {"children": children}}
 
 
-def _deleted_post(info: dict, subreddit: str, post_id: str) -> dict | None:
+def _deleted_post(
+    info: dict, subreddit: str, post_id: str, is_user: bool = False
+) -> dict | None:
     """A JSON API post for a DeletedSubredditPost, which has no author,
     body, score or date."""
     if info.get("__typename") != "DeletedSubredditPost":
@@ -241,9 +252,9 @@ def _deleted_post(info: dict, subreddit: str, post_id: str) -> dict | None:
             "title": info.get("title"),
             "author": "[deleted]",
             "subreddit": subreddit,
-            "permalink": f"/r/{subreddit}/comments/{post_id}/",
+            "permalink": f"/{'user' if is_user else 'r'}/{subreddit}/comments/{post_id}/",
             "domain": f"self.{subreddit}",
-            "url": f"/r/{subreddit}/comments/{post_id}/",
+            "url": f"/{'user' if is_user else 'r'}/{subreddit}/comments/{post_id}/",
             "is_self": True,
             "selftext": "[deleted]",
             "selftext_html": '<div class="md"><p>[deleted]</p></div>',
@@ -266,7 +277,9 @@ def _deleted_post(info: dict, subreddit: str, post_id: str) -> dict | None:
 # --- Comments ---
 
 
-def _items(trees: list, post_id: str, subreddit: str) -> list[tuple[int, dict]]:
+def _items(
+    trees: list, post_id: str, subreddit: str, is_user: bool = False
+) -> list[tuple[int, dict]]:
     """Convert the comment forest entries to JSON API items, with their depth."""
     items = []
     for i, tree in enumerate(trees):
@@ -286,13 +299,15 @@ def _items(trees: list, post_id: str, subreddit: str) -> list[tuple[int, dict]]:
                 and reply.get("depth") == tree.get("depth") + 1
             ):
                 tree["node"]["id"] = reply.get("parentId")
-        item = _comment_item(tree, post_id, subreddit)
+        item = _comment_item(tree, post_id, subreddit, is_user)
         if item is not None:
             items.append(item)
     return items
 
 
-def _comment_item(tree: dict, post_id: str, subreddit: str) -> tuple[int, dict] | None:
+def _comment_item(
+    tree: dict, post_id: str, subreddit: str, is_user: bool = False
+) -> tuple[int, dict] | None:
     """Convert one entry of the comment forest to an item of the JSON API,
     with its depth."""
     depth = tree.get("depth")
@@ -365,7 +380,7 @@ def _comment_item(tree: dict, post_id: str, subreddit: str) -> tuple[int, dict] 
                 "all_awardings": _awards(node),
                 "subreddit": subreddit,
                 "permalink": node.get("permalink")
-                or f"/r/{subreddit}/comments/{post_id}/x/{comment_id}",
+                or f"/{'user' if is_user else 'r'}/{subreddit}/comments/{post_id}/x/{comment_id}",
                 "parent_id": parent,
                 "replies": "",
             },

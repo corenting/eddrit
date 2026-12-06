@@ -10,7 +10,7 @@ from curl_cffi.requests.impersonate import BrowserTypeLiteral
 from httpx_curl_cffi import AsyncCurlTransport, CurlTransport
 from loguru import logger
 
-from eddrit.config import VALKEY_URL
+from eddrit.config import PROXY, VALKEY_URL
 from eddrit.constants import REDDIT_GQL_API_URL_HOST
 from eddrit.exceptions import (
     ContentCannotBeViewedError,
@@ -77,16 +77,25 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
 
     Requests to the Reddit GraphQL host are routed to a dedicated
     HTTP/1.1 transport, as Reddit answers that host with 403 over
-    HTTP/2.
+    HTTP/2. All requests go through the configured proxy, if any: it
+    must be set on the transports themselves, as httpx ignores its
+    proxy argument when a custom transport is given.
     """
 
-    def __init__(self, profile: BrowserTypeLiteral) -> None:
+    def __init__(self, profile: BrowserTypeLiteral, proxy: str | None) -> None:
         self.profile = profile
-        self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
-        self._gql_transport = AsyncCurlTransport(
+        self._proxy = proxy
+        self._transport = self._build_transport(profile)
+        self._gql_transport = self._build_transport(profile, gql=True)
+
+    def _build_transport(
+        self, profile: BrowserTypeLiteral, gql: bool = False
+    ) -> AsyncCurlTransport:
+        return AsyncCurlTransport(
             impersonate=profile,
             default_headers=True,
-            http_version=CurlHttpVersion.V1_1,
+            http_version=CurlHttpVersion.V1_1 if gql else None,
+            proxy=self._proxy,
         )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -98,12 +107,8 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
         """Swap the underlying transports to impersonate another profile."""
         logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
         self.profile = profile
-        self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
-        self._gql_transport = AsyncCurlTransport(
-            impersonate=profile,
-            default_headers=True,
-            http_version=CurlHttpVersion.V1_1,
-        )
+        self._transport = self._build_transport(profile)
+        self._gql_transport = self._build_transport(profile, gql=True)
 
     async def aclose(self) -> None:
         await self._transport.aclose()
@@ -114,15 +119,23 @@ _async_transport: _SwappableAsyncTransport | None = None
 
 
 def get_httpx_transport() -> httpx.BaseTransport:
-    """Get an HTTPX transport with fingerprint impersonation."""
-    return CurlTransport(impersonate=_get_shared_profile(), default_headers=True)
+    """
+    Get an HTTPX transport with fingerprint impersonation, going through
+    the configured proxy if any.
+    """
+    return CurlTransport(
+        impersonate=_get_shared_profile(), default_headers=True, proxy=PROXY
+    )
 
 
 def get_httpx_async_transport() -> httpx.AsyncBaseTransport:
-    """Get the shared HTTPX async transport with fingerprint impersonation."""
+    """
+    Get the shared HTTPX async transport with fingerprint impersonation,
+    going through the configured proxy if any.
+    """
     global _async_transport
     if _async_transport is None:
-        _async_transport = _SwappableAsyncTransport(_get_shared_profile())
+        _async_transport = _SwappableAsyncTransport(_get_shared_profile(), PROXY)
     return _async_transport
 
 

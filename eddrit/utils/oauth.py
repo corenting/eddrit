@@ -8,7 +8,7 @@ import httpx
 import valkey
 from loguru import logger
 
-from eddrit.config import PROXY, VALKEY_URL
+from eddrit.config import VALKEY_URL
 from eddrit.constants import REDDIT_BASE_API_URL_HOST
 from eddrit.exceptions import RateLimitedError
 from eddrit.utils.httpx import get_httpx_transport
@@ -179,10 +179,10 @@ def oauth_login() -> None:
             f"Generated headers for official Android app login: {common_headers}"
         )
 
-        # Login
+        # Login. The proxy is applied by the transport itself: httpx
+        # ignores its proxy argument when a custom transport is given.
         client = httpx.Client(
             http2=True,
-            proxy=PROXY,
             transport=get_httpx_transport(),
         )  # not async but not supported by cachier
         id_to_encode = f"{OFFICIAL_ANDROID_OAUTH_ID}:"

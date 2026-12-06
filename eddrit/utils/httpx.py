@@ -1,10 +1,12 @@
 import random
 import time
 from json import JSONDecodeError
+from typing import cast
 
 import httpx
 import valkey
 from curl_cffi.const import CurlHttpVersion
+from curl_cffi.requests.impersonate import BrowserTypeLiteral
 from httpx_curl_cffi import AsyncCurlTransport, CurlTransport
 from loguru import logger
 
@@ -24,12 +26,12 @@ from eddrit.exceptions import (
 # Opera clients, but serves Safari ones (probes from redlib, November
 # 2026). Only Safari profiles are kept, and the profile is rotated when
 # Reddit serves its network-security block page.
-IMPERSONATE_PROFILES = [
+IMPERSONATE_PROFILES: tuple[BrowserTypeLiteral, ...] = (
     "safari260",
     "safari2601",
     "safari184",
     "safari180",
-]
+)
 
 # Minimum delay between two rotations, so a path Reddit blocks for
 # every browser does not rotate the profile on each request (redlib
@@ -46,19 +48,20 @@ _valkey_profile_key = f"impersonate_profile_v{_valkey_key_version}"
 _valkey_last_rotation_key = f"impersonate_last_rotation_v{_valkey_key_version}"
 
 
-def _pick_profile(exclude: str | None = None) -> str:
+def _pick_profile(exclude: str | None = None) -> BrowserTypeLiteral:
     profiles = [
         profile for profile in IMPERSONATE_PROFILES if profile != exclude
     ] or IMPERSONATE_PROFILES
-    return random.choice(profiles)  # noqa: S311
+    # random.choice's Sequence[str] overload wins over the literals one
+    return cast(BrowserTypeLiteral, random.choice(profiles))  # noqa: S311
 
 
-def _get_shared_profile() -> str:
+def _get_shared_profile() -> BrowserTypeLiteral:
     """Get the impersonation profile shared between workers from valkey."""
     valkey_client = valkey.Valkey(connection_pool=_valkey_connection_pool)
-    profile = valkey_client.get(_valkey_profile_key)
+    profile: bytes | None = valkey_client.get(_valkey_profile_key)  # type: ignore
     if profile is not None:
-        return profile.decode()
+        return cast(BrowserTypeLiteral, profile.decode())
     # First worker to run: pick a profile and share it with the others
     profile_name = _pick_profile()
     valkey_client.set(_valkey_profile_key, profile_name)
@@ -77,7 +80,7 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
     HTTP/2.
     """
 
-    def __init__(self, profile: str) -> None:
+    def __init__(self, profile: BrowserTypeLiteral) -> None:
         self.profile = profile
         self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
         self._gql_transport = AsyncCurlTransport(
@@ -91,7 +94,7 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
             return await self._gql_transport.handle_async_request(request)
         return await self._transport.handle_async_request(request)
 
-    def swap(self, profile: str) -> None:
+    def swap(self, profile: BrowserTypeLiteral) -> None:
         """Swap the underlying transports to impersonate another profile."""
         logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
         self.profile = profile
@@ -147,7 +150,10 @@ def rotate_impersonate_profile() -> bool:
             new_profile = shared_profile
         else:
             now = time.time()
-            last_rotation = float(valkey_client.get(_valkey_last_rotation_key) or 0)
+            last_rotation_raw: bytes | None = valkey_client.get(  # type: ignore
+                _valkey_last_rotation_key
+            )
+            last_rotation = float(last_rotation_raw or 0)
             if now - last_rotation < _ROTATION_COOLDOWN_SECONDS:
                 return False
             new_profile = _pick_profile(exclude=shared_profile)

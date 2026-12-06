@@ -14,7 +14,9 @@ from eddrit.exceptions import (
     WikiPageNotFoundError,
 )
 
-IMPERSONATE = "chrome131_android"
+# Reddit blocks the TLS/HTTP2 fingerprints of Chrome, Edge, Firefox and
+# Opera clients, but serves Safari ones (probes from redlib, November 2026).
+IMPERSONATE = "safari260"
 
 
 def get_httpx_transport() -> httpx.BaseTransport:

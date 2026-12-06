@@ -23,7 +23,9 @@ async def get_frontpage_information() -> models.Subreddit:
 async def search_posts(
     http_client: httpx.AsyncClient, input_text: str
 ) -> list[models.Post]:
-    res = await http_client.get(f"{REDDIT_BASE_API_URL}/search.json?q={input_text}")
+    res = await http_client.get(
+        f"{REDDIT_BASE_API_URL}/search.json?raw_json=1&q={input_text}"
+    )
     posts, _ = parser.parse_posts_and_comments(res.json())
 
     # Ignore response type as there is no models.PostComment for search posts
@@ -34,7 +36,7 @@ async def search_subreddits(
     http_client: httpx.AsyncClient, input_text: str
 ) -> list[models.Subreddit]:
     res = await http_client.get(
-        f"{REDDIT_BASE_API_URL}/subreddits/search.json?q={input_text}"
+        f"{REDDIT_BASE_API_URL}/subreddits/search.json?raw_json=1&q={input_text}"
     )
     results = res.json()["data"]["children"]
     return [
@@ -94,7 +96,7 @@ def _get_url_and_query_parameters_for_subreddit_or_user(
     """Get URL and query parameters to use for subreddit or user posts query."""
     path_part = "user" if is_user else "r"
 
-    query_params = {}
+    query_params = {"raw_json": 1}
     if is_user:
         url = f"{REDDIT_BASE_API_URL}/{path_part}/{subreddit_or_username}/.json"
         query_params["t"] = sorting_period.value
@@ -201,7 +203,7 @@ async def get_post(
     Get a post in a subreddit or an user page
     """
     url = _get_url_for_post(subreddit_or_username, post_id, is_user)
-    res = await http_client.get(url)
+    res = await http_client.get(url, params={"raw_json": 1})
 
     post = parser.parse_post(res.json()[0]["data"]["children"][0]["data"])
 
@@ -229,7 +231,7 @@ async def get_wiki_page(
     http_client: httpx.AsyncClient, subreddit: str, page_name: str
 ) -> models.WikiPage:
     url = f"{REDDIT_BASE_API_URL}/r/{subreddit}/wiki/{page_name}.json"
-    res = await http_client.get(url)
+    res = await http_client.get(url, params={"raw_json": 1})
 
     json_content = res.json()
     content = parser.clean_content(json_content["data"]["content_html"])
@@ -243,7 +245,7 @@ async def get_comments(
     http_client: httpx.AsyncClient, subreddit: str, post_id: str, comment_id: str
 ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
     url = f"{REDDIT_BASE_API_URL}/r/{subreddit}/comments/{post_id}/comments/{comment_id}/.json"
-    res = await http_client.get(url)
+    res = await http_client.get(url, params={"raw_json": 1})
 
     return parser.parse_comments_tree(res.json()[1]["data"])
 
@@ -260,7 +262,9 @@ async def _get_posts_for_url(
 async def get_user_information(
     http_client: httpx.AsyncClient, name: str
 ) -> models.User:
-    res = await http_client.get(f"{REDDIT_BASE_API_URL}/user/{name}/about/.json")
+    res = await http_client.get(
+        f"{REDDIT_BASE_API_URL}/user/{name}/about/.json", params={"raw_json": 1}
+    )
     return parser.parse_user_information(res.json())
 
 
@@ -268,7 +272,7 @@ async def _get_subreddit_information(
     http_client: httpx.AsyncClient, name: str
 ) -> models.Subreddit:
     res = await http_client.get(
-        f"{REDDIT_BASE_API_URL}/r/{name}/about/.json?raw_json=1"
+        f"{REDDIT_BASE_API_URL}/r/{name}/about/.json", params={"raw_json": 1}
     )
 
     json = res.json()

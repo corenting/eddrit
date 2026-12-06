@@ -186,7 +186,7 @@ def _wiki_json(node: Any, subreddit: str) -> dict:
     if not isinstance(node, dict) or node.get("__typename") != "Subreddit":
         raise RuntimeError(f"r/{subreddit} is unavailable")
 
-    page = node.get("wiki", {}).get("page") or {}
+    page = (node.get("wiki") or {}).get("page") or {}
     if page.get("status") != "VALID":
         return {"reason": page.get("status")}
 
@@ -655,9 +655,12 @@ def _video_fallback_url(node: dict, streaming: dict) -> str:
     external videos. Without them, v.redd.it's video-only rendition
     that fits the video is used."""
     media = node.get("media") or {}
-    url = (media.get("packagedMedia") or {}).get("muxedMp4s", {}).get(
-        "recommended", {}
-    ).get("url") or (media.get("download") or {}).get("url")
+    # GraphQL sends present-but-null keys (e.g. muxedMp4s: null for a
+    # removed video), so or-{} everywhere, not get defaults
+    packaged = media.get("packagedMedia") or {}
+    muxed = packaged.get("muxedMp4s") or {}
+    recommended = muxed.get("recommended") or {}
+    url = recommended.get("url") or (media.get("download") or {}).get("url")
     if url:
         return url
     dimensions = streaming.get("dimensions") or {}

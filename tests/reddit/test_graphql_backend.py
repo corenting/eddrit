@@ -244,3 +244,27 @@ def test_is_safe_link() -> None:
     assert not graphql._is_safe_link(None)
     assert graphql._url_attr("javascript:alert(1)") == ""
     assert graphql._url_attr("https://x.com/a?b=1&c=2") == "https://x.com/a?b=1&amp;c=2"
+
+
+def test_video_fallback_url_with_null_keys() -> None:
+    # Reddit sends present-but-null keys for some videos (e.g. a
+    # removed one): the fallback must not crash on them
+    node = {
+        "media": {"packagedMedia": {"muxedMp4s": None}, "download": None},
+        "url": "https://v.redd.it/abc",
+    }
+
+    assert graphql._video_fallback_url(node, {"dimensions": None}).endswith(
+        "/CMAF_240.mp4?source=fallback"
+    )
+
+
+def test_video_fallback_url_prefers_the_muxed_mp4() -> None:
+    node = {
+        "media": {
+            "packagedMedia": {"muxedMp4s": {"recommended": {"url": "https://x/m.mp4"}}},
+        },
+        "url": "https://v.redd.it/abc",
+    }
+
+    assert graphql._video_fallback_url(node, {}) == "https://x/m.mp4"

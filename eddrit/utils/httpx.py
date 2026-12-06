@@ -48,9 +48,7 @@ _valkey_last_rotation_key = f"impersonate_last_rotation_v{_valkey_key_version}"
 
 def _pick_profile(exclude: str | None = None) -> str:
     profiles = [
-        profile
-        for profile in IMPERSONATE_PROFILES
-        if profile != exclude
+        profile for profile in IMPERSONATE_PROFILES if profile != exclude
     ] or IMPERSONATE_PROFILES
     return random.choice(profiles)  # noqa: S311
 
@@ -97,9 +95,7 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
         """Swap the underlying transports to impersonate another profile."""
         logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
         self.profile = profile
-        self._transport = AsyncCurlTransport(
-            impersonate=profile, default_headers=True
-        )
+        self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
         self._gql_transport = AsyncCurlTransport(
             impersonate=profile,
             default_headers=True,
@@ -142,9 +138,7 @@ def rotate_impersonate_profile() -> bool:
     with valkey_client.lock(_valkey_rotation_lock_key, timeout=20, blocking_timeout=5):
         shared_profile = _get_shared_profile()
         local_profile = (
-            _async_transport.profile
-            if _async_transport is not None
-            else shared_profile
+            _async_transport.profile if _async_transport is not None else shared_profile
         )
 
         if shared_profile != local_profile:

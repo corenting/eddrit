@@ -5,15 +5,6 @@ from starlette.routing import Route
 
 from eddrit import models
 from eddrit.models.link import Link
-from eddrit.reddit.fetch import (
-    get_post,
-    get_post_rss,
-    get_subreddit_information,
-    get_subreddit_or_user_posts,
-    get_subreddit_or_user_rss_feed,
-    get_user_information,
-    get_wiki_page,
-)
 from eddrit.routes.common.context import (
     get_canonical_url_context,
     get_posts_pages_common_context,
@@ -46,17 +37,17 @@ async def subreddit_or_user_post(request: Request) -> Response:
 
     # Get information
     if is_user:
-        information = await get_user_information(
-            request.state.http_client, request.path_params["name"]
+        information = await request.state.reddit_client.get_user_information(
+            request.path_params["name"]
         )
     else:
-        information = await get_subreddit_information(
-            request.state.http_client, request.path_params["name"]
+        information = await request.state.reddit_client.get_subreddit_information(
+            request.path_params["name"]
         )
 
     post_id = request.path_params["post_id"]
-    post = await get_post(
-        request.state.http_client, request.path_params["name"], post_id, is_user
+    post = await request.state.reddit_client.get_post(
+        request.path_params["name"], post_id, is_user
     )
 
     if _should_redirect_to_age_check(request, post.over18):
@@ -81,8 +72,7 @@ async def subreddit_or_user_post_rss(request: Request) -> Response:
     is_user = request.url.path.startswith("/user")
     post_id = request.path_params["post_id"]
 
-    rss_feed = await get_post_rss(
-        request.state.http_client,
+    rss_feed = await request.state.reddit_client.get_post_rss(
         request.path_params["name"],
         post_id,
         get_instance_scheme_and_netloc(request),
@@ -98,8 +88,8 @@ async def wiki_page(request: Request) -> Response:
     subreddit_name = request.path_params["name"]
     wiki_page_name = request.path_params.get("page_name", "index")
 
-    wiki_page_item = await get_wiki_page(
-        request.state.http_client, subreddit_name, wiki_page_name
+    wiki_page_item = await request.state.reddit_client.get_wiki_page(
+        subreddit_name, wiki_page_name
     )
 
     return templates.TemplateResponse(
@@ -171,19 +161,21 @@ async def subreddit_or_user(request: Request) -> Response:
 
     # Get information
     if is_user:
-        information = await get_user_information(
-            request.state.http_client, request.path_params["name"]
+        information = await request.state.reddit_client.get_user_information(
+            request.path_params["name"]
         )
     else:
-        information = await get_subreddit_information(
-            request.state.http_client, request.path_params["name"]
+        information = await request.state.reddit_client.get_subreddit_information(
+            request.path_params["name"]
         )
 
     if _should_redirect_to_age_check(request, information.over18):
         return _redirect_to_age_check(request)
 
-    posts, response_pagination = await get_subreddit_or_user_posts(
-        request.state.http_client,
+    (
+        posts,
+        response_pagination,
+    ) = await request.state.reddit_client.get_subreddit_or_user_posts(
         request.path_params["name"],
         pagination,
         sorting_mode,
@@ -238,8 +230,7 @@ async def subreddit_or_user_rss(request: Request) -> Response:
         _get_request_context_for_subreddit_or_user(request)
     )
 
-    rss_feed = await get_subreddit_or_user_rss_feed(
-        request.state.http_client,
+    rss_feed = await request.state.reddit_client.get_subreddit_or_user_rss_feed(
         request.path_params["name"],
         pagination,
         sorting_mode,

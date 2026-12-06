@@ -4,11 +4,6 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from eddrit import models
-from eddrit.reddit.fetch import (
-    get_frontpage_information,
-    get_subreddit_or_user_posts,
-    get_subreddit_or_user_rss_feed,
-)
 from eddrit.routes.common.context import (
     get_canonical_url_context,
     get_posts_pages_common_context,
@@ -52,9 +47,11 @@ async def index(request: Request) -> Response:
     sorting_mode, sorting_period, request_pagination = _get_request_context_for_index(
         request
     )
-    information = await get_frontpage_information()
-    posts, response_pagination = await get_subreddit_or_user_posts(
-        request.state.http_client,
+    information = await request.state.reddit_client.get_frontpage_information()
+    (
+        posts,
+        response_pagination,
+    ) = await request.state.reddit_client.get_subreddit_or_user_posts(
         "popular",
         request_pagination,
         sorting_mode,
@@ -80,8 +77,7 @@ async def index(request: Request) -> Response:
 async def index_rss(request: Request):
     sorting_mode, sorting_period, pagination = _get_request_context_for_index(request)
 
-    rss_feed = await get_subreddit_or_user_rss_feed(
-        request.state.http_client,
+    rss_feed = await request.state.reddit_client.get_subreddit_or_user_rss_feed(
         "popular",
         pagination,
         sorting_mode,

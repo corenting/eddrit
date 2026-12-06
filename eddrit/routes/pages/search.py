@@ -2,7 +2,6 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
-from eddrit.reddit.fetch import search_posts, search_subreddits
 from eddrit.routes.common.context import (
     get_canonical_url_context,
     get_templates_common_context,
@@ -15,10 +14,10 @@ async def search(request: Request) -> Response:
     if input_text == "":
         return RedirectResponse("/")
 
-    subreddit_search_results = await search_subreddits(
-        request.state.http_client, input_text
+    subreddit_search_results = await request.state.reddit_client.search_subreddits(
+        input_text
     )
-    posts_search_results = await search_posts(request.state.http_client, input_text)
+    posts_search_results = await request.state.reddit_client.search_posts(input_text)
 
     return templates.TemplateResponse(
         "search.html",

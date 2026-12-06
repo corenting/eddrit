@@ -69,8 +69,9 @@ async def lifespan(app: Starlette) -> typing.AsyncIterator[State]:
     """Init the app lifespan: httpx client, Reddit client etc.."""
     async with httpx.AsyncClient(
         http2=True,
+        # The proxy is applied by the transport itself: httpx ignores
+        # its proxy argument when a custom transport is given.
         transport=get_httpx_async_transport(),
-        proxy=config.PROXY,
         event_hooks={
             "request": [oauth_before_request],
             "response": [oauth_after_request, raise_if_content_is_not_available],

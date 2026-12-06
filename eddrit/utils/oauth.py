@@ -73,6 +73,12 @@ async def oauth_after_request(api_res: httpx.Response) -> None:
     - Refresh oauth credentials if needed
     """
     if api_res.status_code == 429:
+        # Renew the identity in the background of this error response,
+        # so the next request does not hit the same rate limit.
+        try:
+            oauth_login()
+        except Exception:
+            logger.exception("Cannot renew credentials after a rate limit")
         raise RateLimitedError()
 
     # Handle rate-limiting
@@ -82,9 +88,12 @@ async def oauth_after_request(api_res: httpx.Response) -> None:
     rate_limit_remaining = api_res.headers.get("x-ratelimit-remaining")
     if rate_limit_remaining:
         rate_limit_remaining_value = float(rate_limit_remaining)
-        if rate_limit_remaining_value < 50:
+        if rate_limit_remaining_value < 10:
             logger.info("Rate-limit remaining is too low, renewing token")
-            oauth_login()
+            try:
+                oauth_login()
+            except Exception:
+                logger.exception("Cannot renew credentials when rate limit is low")
     else:
         logger.debug("Didn't receive x-ratelimit-remaining header in response")
 

@@ -11,6 +11,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from eddrit import config
+from eddrit.reddit.client import RedditClient
 from eddrit.routes.common import exception_handlers
 from eddrit.routes.pages import (
     index,
@@ -60,12 +61,12 @@ exceptions_handlers = {
 class State(typing.TypedDict):
     """App state"""
 
-    http_client: httpx.AsyncClient
+    reddit_client: RedditClient
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: Starlette) -> typing.AsyncIterator[State]:
-    """Init the app lifespan: httpx client etc.."""
+    """Init the app lifespan: httpx client, Reddit client etc.."""
     async with httpx.AsyncClient(
         http2=True,
         transport=get_httpx_async_transport(),
@@ -75,7 +76,9 @@ async def lifespan(app: Starlette) -> typing.AsyncIterator[State]:
             "response": [oauth_after_request, raise_if_content_is_not_available],
         },
     ) as client:
-        yield {"http_client": client}
+        # All backends share this httpx client, so they share the OAuth
+        # identity headers, cookies and transport.
+        yield {"reddit_client": RedditClient(client)}
 
 
 def favicon_route(request):

@@ -1,9 +1,17 @@
+import random
+import time
 from json import JSONDecodeError
+from typing import cast
 
 import httpx
+import valkey
+from curl_cffi.const import CurlHttpVersion
+from curl_cffi.requests.impersonate import BrowserTypeLiteral
 from httpx_curl_cffi import AsyncCurlTransport, CurlTransport
 from loguru import logger
 
+from eddrit.config import VALKEY_URL
+from eddrit.constants import REDDIT_GQL_API_URL_HOST
 from eddrit.exceptions import (
     ContentCannotBeViewedError,
     RateLimitedError,
@@ -14,17 +22,148 @@ from eddrit.exceptions import (
     WikiPageNotFoundError,
 )
 
-IMPERSONATE = "chrome131_android"
+# Reddit blocks the TLS/HTTP2 fingerprints of Chrome, Edge, Firefox and
+# Opera clients, but serves Safari ones (probes from redlib, November
+# 2026). Only Safari profiles are kept, and the profile is rotated when
+# Reddit serves its network-security block page.
+IMPERSONATE_PROFILES: tuple[BrowserTypeLiteral, ...] = (
+    "safari260",
+    "safari2601",
+    "safari184",
+    "safari180",
+)
+
+# Minimum delay between two rotations, so a path Reddit blocks for
+# every browser does not rotate the profile on each request (redlib
+# leaves a blocked fingerprint out for 6 hours).
+_ROTATION_COOLDOWN_SECONDS = 600
+
+# The current profile and the last rotation time are shared between all
+# workers via valkey, so the cooldown is global and all workers rotate
+# (and catch up on rotations done by other workers) together.
+_valkey_key_version = "1"
+_valkey_connection_pool = valkey.ConnectionPool.from_url(url=VALKEY_URL)
+_valkey_rotation_lock_key = f"impersonate_rotation_lock_v{_valkey_key_version}"
+_valkey_profile_key = f"impersonate_profile_v{_valkey_key_version}"
+_valkey_last_rotation_key = f"impersonate_last_rotation_v{_valkey_key_version}"
+
+
+def _pick_profile(exclude: str | None = None) -> BrowserTypeLiteral:
+    profiles = [
+        profile for profile in IMPERSONATE_PROFILES if profile != exclude
+    ] or IMPERSONATE_PROFILES
+    # random.choice's Sequence[str] overload wins over the literals one
+    return cast(BrowserTypeLiteral, random.choice(profiles))  # noqa: S311
+
+
+def _get_shared_profile() -> BrowserTypeLiteral:
+    """Get the impersonation profile shared between workers from valkey."""
+    valkey_client = valkey.Valkey(connection_pool=_valkey_connection_pool)
+    profile: bytes | None = valkey_client.get(_valkey_profile_key)  # type: ignore
+    if profile is not None:
+        return cast(BrowserTypeLiteral, profile.decode())
+    # First worker to run: pick a profile and share it with the others
+    profile_name = _pick_profile()
+    valkey_client.set(_valkey_profile_key, profile_name)
+    return profile_name
+
+
+class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
+    """
+    Async transport whose underlying curl-cffi transport can be swapped.
+
+    Needed as the impersonation profile is fixed at curl transport
+    creation, so rotating the profile means replacing the transport.
+
+    Requests to the Reddit GraphQL host are routed to a dedicated
+    HTTP/1.1 transport, as Reddit answers that host with 403 over
+    HTTP/2.
+    """
+
+    def __init__(self, profile: BrowserTypeLiteral) -> None:
+        self.profile = profile
+        self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
+        self._gql_transport = AsyncCurlTransport(
+            impersonate=profile,
+            default_headers=True,
+            http_version=CurlHttpVersion.V1_1,
+        )
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == REDDIT_GQL_API_URL_HOST:
+            return await self._gql_transport.handle_async_request(request)
+        return await self._transport.handle_async_request(request)
+
+    def swap(self, profile: BrowserTypeLiteral) -> None:
+        """Swap the underlying transports to impersonate another profile."""
+        logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
+        self.profile = profile
+        self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
+        self._gql_transport = AsyncCurlTransport(
+            impersonate=profile,
+            default_headers=True,
+            http_version=CurlHttpVersion.V1_1,
+        )
+
+    async def aclose(self) -> None:
+        await self._transport.aclose()
+        await self._gql_transport.aclose()
+
+
+_async_transport: _SwappableAsyncTransport | None = None
 
 
 def get_httpx_transport() -> httpx.BaseTransport:
     """Get an HTTPX transport with fingerprint impersonation."""
-    return CurlTransport(impersonate=IMPERSONATE, default_headers=True)
+    return CurlTransport(impersonate=_get_shared_profile(), default_headers=True)
 
 
 def get_httpx_async_transport() -> httpx.AsyncBaseTransport:
-    """Get an HTTPX transport with fingerprint impersonation."""
-    return AsyncCurlTransport(impersonate=IMPERSONATE, default_headers=True)
+    """Get the shared HTTPX async transport with fingerprint impersonation."""
+    global _async_transport
+    if _async_transport is None:
+        _async_transport = _SwappableAsyncTransport(_get_shared_profile())
+    return _async_transport
+
+
+def rotate_impersonate_profile() -> bool:
+    """
+    Rotate the impersonation profile on a Reddit network-security block.
+
+    The current profile and last rotation time are shared between all
+    workers via valkey. If another worker already rotated, this worker
+    only catches up by swapping its local transport. The next OAuth
+    login will use the new profile too, as it reads the shared one.
+
+    Returns True if the local transport now uses a new profile.
+    """
+    valkey_client = valkey.Valkey(connection_pool=_valkey_connection_pool)
+    with valkey_client.lock(_valkey_rotation_lock_key, timeout=20, blocking_timeout=5):
+        shared_profile = _get_shared_profile()
+        local_profile = (
+            _async_transport.profile if _async_transport is not None else shared_profile
+        )
+
+        if shared_profile != local_profile:
+            # Another worker rotated after we last checked: catch up on it
+            # without touching the shared rotation time.
+            new_profile = shared_profile
+        else:
+            now = time.time()
+            last_rotation_raw: bytes | None = valkey_client.get(  # type: ignore
+                _valkey_last_rotation_key
+            )
+            last_rotation = float(last_rotation_raw or 0)
+            if now - last_rotation < _ROTATION_COOLDOWN_SECONDS:
+                return False
+            new_profile = _pick_profile(exclude=shared_profile)
+            valkey_client.set(_valkey_profile_key, new_profile)
+            valkey_client.set(_valkey_last_rotation_key, now)
+
+    logger.info(f"Rotating curl-cffi impersonation profile to {new_profile}")
+    if _async_transport is not None and _async_transport.profile != new_profile:
+        _async_transport.swap(new_profile)
+    return True
 
 
 async def raise_if_content_is_not_available(api_res: httpx.Response) -> None:
@@ -38,6 +177,9 @@ async def raise_if_content_is_not_available(api_res: httpx.Response) -> None:
 
     # Rate-limit: HTML 403 blocked page (applies to all requests)
     if api_res.status_code == 403 and "blocked by network security" in api_res.text:
+        # Rotate the browser fingerprint, like redlib does when Reddit
+        # serves this page to the current one.
+        rotate_impersonate_profile()
         raise RateLimitedError()
 
     # Parse JSON body when applicable (not a list)

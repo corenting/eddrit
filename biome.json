@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.15/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
 	"formatter": {
 		"enabled": true
 	},
@@ -11,7 +11,8 @@
 			"static/js/**",
 			"static/css/main.css",
 			"static/css/nojs.css",
-			"**/*.json"
+			"**/*.json",
+			"**/*.md"
 		]
 	},
 	"vcs": {

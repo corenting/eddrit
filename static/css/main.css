@@ -307,7 +307,7 @@ details.dropdown > summary + ul.nav-subreddit-dropdown {
 
 	/* When the mobile <details> is closed, hide the sidebar content. */
 	.sidebar-aware:has(.sidebar-mobile-toggle:not([open]))
-	.sidebar-content-wrapper {
+		.sidebar-content-wrapper {
 		display: none;
 	}
 }

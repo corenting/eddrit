@@ -3,9 +3,11 @@ import time
 from json import JSONDecodeError
 
 import httpx
+import valkey
 from httpx_curl_cffi import AsyncCurlTransport, CurlTransport
 from loguru import logger
 
+from eddrit.config import VALKEY_URL
 from eddrit.exceptions import (
     ContentCannotBeViewedError,
     RateLimitedError,
@@ -32,41 +34,35 @@ IMPERSONATE_PROFILES = [
 # leaves a blocked fingerprint out for 6 hours).
 _ROTATION_COOLDOWN_SECONDS = 600
 
+# The current profile and the last rotation time are shared between all
+# workers via valkey, so the cooldown is global and all workers rotate
+# (and catch up on rotations done by other workers) together.
+_valkey_key_version = "1"
+_valkey_connection_pool = valkey.ConnectionPool.from_url(url=VALKEY_URL)
+_valkey_rotation_lock_key = f"impersonate_rotation_lock_v{_valkey_key_version}"
+_valkey_profile_key = f"impersonate_profile_v{_valkey_key_version}"
+_valkey_last_rotation_key = f"impersonate_last_rotation_v{_valkey_key_version}"
 
-class _Impersonation:
-    """Current curl-cffi impersonation profile, rotatable on Reddit block."""
 
-    def __init__(self) -> None:
-        self.profile_index = random.randrange(  # noqa: S311
-            len(IMPERSONATE_PROFILES)
-        )
-        self.last_rotation: float | None = None
+def _pick_profile(exclude: str | None = None) -> str:
+    profiles = [
+        profile
+        for profile in IMPERSONATE_PROFILES
+        if profile != exclude
+    ] or IMPERSONATE_PROFILES
+    return random.choice(profiles)  # noqa: S311
 
-    @property
-    def profile(self) -> str:
-        return IMPERSONATE_PROFILES[self.profile_index]
 
-    def rotate(self) -> bool:
-        """
-        Switch to another profile, unless on rotation cooldown.
-
-        Returns True if the profile was rotated.
-        """
-        now = time.monotonic()
-        if (
-            self.last_rotation is not None
-            and now - self.last_rotation < _ROTATION_COOLDOWN_SECONDS
-        ):
-            return False
-        self.last_rotation = now
-        offset = random.randint(  # noqa: S311
-            1, len(IMPERSONATE_PROFILES) - 1
-        )
-        self.profile_index = (self.profile_index + offset) % len(
-            IMPERSONATE_PROFILES
-        )
-        logger.info(f"Rotated curl-cffi impersonation profile to {self.profile}")
-        return True
+def _get_shared_profile() -> str:
+    """Get the impersonation profile shared between workers from valkey."""
+    valkey_client = valkey.Valkey(connection_pool=_valkey_connection_pool)
+    profile = valkey_client.get(_valkey_profile_key)
+    if profile is not None:
+        return profile.decode()
+    # First worker to run: pick a profile and share it with the others
+    profile_name = _pick_profile()
+    valkey_client.set(_valkey_profile_key, profile_name)
+    return profile_name
 
 
 class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
@@ -78,32 +74,37 @@ class _SwappableAsyncTransport(httpx.AsyncBaseTransport):
     """
 
     def __init__(self, profile: str) -> None:
+        self.profile = profile
         self._transport = AsyncCurlTransport(impersonate=profile, default_headers=True)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         return await self._transport.handle_async_request(request)
 
-    def swap(self, transport: httpx.AsyncBaseTransport) -> None:
-        self._transport = transport
+    def swap(self, profile: str) -> None:
+        """Swap the underlying transport to impersonate another profile."""
+        logger.info(f"Swapping curl-cffi impersonation profile to {profile}")
+        self.profile = profile
+        self._transport = AsyncCurlTransport(
+            impersonate=profile, default_headers=True
+        )
 
     async def aclose(self) -> None:
         await self._transport.aclose()
 
 
-_impersonation = _Impersonation()
 _async_transport: _SwappableAsyncTransport | None = None
 
 
 def get_httpx_transport() -> httpx.BaseTransport:
     """Get an HTTPX transport with fingerprint impersonation."""
-    return CurlTransport(impersonate=_impersonation.profile, default_headers=True)
+    return CurlTransport(impersonate=_get_shared_profile(), default_headers=True)
 
 
 def get_httpx_async_transport() -> httpx.AsyncBaseTransport:
     """Get the shared HTTPX async transport with fingerprint impersonation."""
     global _async_transport
     if _async_transport is None:
-        _async_transport = _SwappableAsyncTransport(_impersonation.profile)
+        _async_transport = _SwappableAsyncTransport(_get_shared_profile())
     return _async_transport
 
 
@@ -111,19 +112,38 @@ def rotate_impersonate_profile() -> bool:
     """
     Rotate the impersonation profile on a Reddit network-security block.
 
-    The next OAuth login will use the new profile, and the shared async
-    transport of the app is swapped to use it immediately.
+    The current profile and last rotation time are shared between all
+    workers via valkey. If another worker already rotated, this worker
+    only catches up by swapping its local transport. The next OAuth
+    login will use the new profile too, as it reads the shared one.
 
-    Returns True if the profile was rotated.
+    Returns True if the local transport now uses a new profile.
     """
-    if not _impersonation.rotate():
-        return False
-    if _async_transport is not None:
-        _async_transport.swap(
-            AsyncCurlTransport(
-                impersonate=_impersonation.profile, default_headers=True
-            )
+    valkey_client = valkey.Valkey(connection_pool=_valkey_connection_pool)
+    with valkey_client.lock(_valkey_rotation_lock_key, timeout=20, blocking_timeout=5):
+        shared_profile = _get_shared_profile()
+        local_profile = (
+            _async_transport.profile
+            if _async_transport is not None
+            else shared_profile
         )
+
+        if shared_profile != local_profile:
+            # Another worker rotated after we last checked: catch up on it
+            # without touching the shared rotation time.
+            new_profile = shared_profile
+        else:
+            now = time.time()
+            last_rotation = float(valkey_client.get(_valkey_last_rotation_key) or 0)
+            if now - last_rotation < _ROTATION_COOLDOWN_SECONDS:
+                return False
+            new_profile = _pick_profile(exclude=shared_profile)
+            valkey_client.set(_valkey_profile_key, new_profile)
+            valkey_client.set(_valkey_last_rotation_key, now)
+
+    logger.info(f"Rotating curl-cffi impersonation profile to {new_profile}")
+    if _async_transport is not None and _async_transport.profile != new_profile:
+        _async_transport.swap(new_profile)
     return True
 
 

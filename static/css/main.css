@@ -11,8 +11,11 @@ body {
 	grid-template-columns: minmax(0, 1fr);
 }
 
-main, header {
-	padding-block: var(--pico-block-spacing-vertical); /* some padding to make blades less compact and more like Pico */
+main,
+header {
+	padding-block: var(
+		--pico-block-spacing-vertical
+	); /* some padding to make blades less compact and more like Pico */
 }
 
 :root {

@@ -84,6 +84,7 @@ class GraphQLBackend:
         post = parser.parse_post(post_children[0]["data"])
 
         return models.PostWithComments(
+            # pyrefly: ignore[bad-argument-type]
             **asdict(post), comments=parser.parse_comments_tree(res[1]["data"])
         )
 
@@ -271,6 +272,7 @@ async def _comments(
         "includePremiumAvatarTreatment": False,
     }
     if comment_id:
+        # pyrefly: ignore[bad-assignment]
         variables["focusedCommentContext"] = {
             "commentId": f"t1_{comment_id}",
             "isFocusedThreadOnly": True,

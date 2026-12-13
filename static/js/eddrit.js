@@ -104,25 +104,28 @@ function setupVideo(videoElement) {
 	const savedVolume = localStorage.getItem(LOCAL_STORAGE_VOLUME_KEY);
 	const savedMuted = localStorage.getItem(LOCAL_STORAGE_MUTED_KEY);
 
-	const player = videojs(videoElement, {
-		controls: true,
-		autoplay: false,
-		fill: true,
-		loop: false,
-		sources: videos.map((x) => {
-			return {
-				src: x.url,
-				type: x.video_format,
-				is_gif: x.is_gif,
-				width: x.width,
-				height: x.height,
-			};
-		}),
-	}, function onPlayerReady() {
-		this.volume(savedVolume !== null ? parseFloat(savedVolume) : 1);
-		this.muted(savedMuted === "true");
-
-	});
+	const player = videojs(
+		videoElement,
+		{
+			controls: true,
+			autoplay: false,
+			fill: true,
+			loop: false,
+			sources: videos.map((x) => {
+				return {
+					src: x.url,
+					type: x.video_format,
+					is_gif: x.is_gif,
+					width: x.width,
+					height: x.height,
+				};
+			}),
+		},
+		function onPlayerReady() {
+			this.volume(savedVolume !== null ? parseFloat(savedVolume) : 1);
+			this.muted(savedMuted === "true");
+		},
+	);
 
 	// Sync with stored volume and muted state
 	player.on("volumechange", () => {

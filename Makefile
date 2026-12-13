@@ -18,7 +18,7 @@ format:
 style:
 	$(EXEC_WRAPPER) $(PYTHON) ruff format --check $(SRC)
 	$(EXEC_WRAPPER) $(PYTHON) ruff check $(SRC)
-	$(EXEC_WRAPPER) $(PYTHON) pyright -- $(SRC)
+	$(EXEC_WRAPPER) $(PYTHON) pyrefly check $(SRC)
 	$(EXEC_WRAPPER) biome lint .
 
 .PHONY: test

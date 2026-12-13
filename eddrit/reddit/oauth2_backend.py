@@ -44,6 +44,7 @@ def get_pagination_query_parameters(pagination: models.Pagination) -> dict:
         params["before"] = pagination.before_post_id
     elif pagination.after_post_id:
         params["after"] = pagination.after_post_id
+        # pyrefly: ignore[unsupported-operation]
         params["count"] = 25
 
     return params

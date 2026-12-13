@@ -19,7 +19,7 @@ A lightweight alternative frontend for Reddit.
 - Lightweight, with no ads
 - Compact design inspired by [old.reddit.com](https://old.reddit.com) rather than the redesign
 - Mobile-friendly
-- No OAuth2 registration needed for self-hosting: mimics the official Android app by default to bypass rate-limiting
+- No OAuth2 registration needed for self-hosting: mimics the official clients by default to bypass rate-limiting
 - Basic RSS support for subreddits and posts: fetches the original feed from Reddit and rewrites URLs to point to the current eddrit instance
 
 URLs follow the same structure as Reddit, so you can simply replace `reddit.com` with `eddrit.com` to open any page in eddrit.
@@ -40,9 +40,9 @@ For local development instructions, see the [development documentation](./doc/de
 
 eddrit is inspired by [Nitter](https://github.com/zedeus/nitter), an alternative frontend for Twitter.
 
+- [blades](https://blades.dev/) as the CSS framework
 - [Bootstrap Icons](https://icons.getbootstrap.com/) for the icons
 - [dash.js](https://github.com/Dash-Industry-Forum/dash.js) for DASH video playback
-- [Pico.css](https://picocss.com/) as the CSS framework
 - [redlib](https://github.com/redlib-org/redlib) for the Android app spoofing code
 - [redlib (Nachtalb's fork)](https://github.com/Nachtalb/redlib) for the authentication code (Android app spoofing, Safari fingerprint probes, OAuth scopes and app versions, etc.)
 - [Video.js](https://videojs.com/) for video playback

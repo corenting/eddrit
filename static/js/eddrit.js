@@ -122,12 +122,13 @@ function setupVideo(videoElement) {
 		this.volume(savedVolume !== null ? parseFloat(savedVolume) : 1);
 		this.muted(savedMuted === "true");
 
-		this.on("volumechange", () => {
-			localStorage.setItem(LOCAL_STORAGE_VOLUME_KEY, this.volume());
-			localStorage.setItem(LOCAL_STORAGE_MUTED_KEY, this.muted());
-		});
 	});
 
+	// Sync with stored volume and muted state
+	player.on("volumechange", () => {
+		localStorage.setItem(LOCAL_STORAGE_VOLUME_KEY, player.volume());
+		localStorage.setItem(LOCAL_STORAGE_MUTED_KEY, player.muted());
+	});
 
 	player.on("sourceset", () => {
 		// Sometimes source returned from currentSource doesn't include

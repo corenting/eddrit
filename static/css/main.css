@@ -1,4 +1,4 @@
-@import url("pico.min.css");
+@import url("blades.min.css");
 @import url("bootstrap-grid.min.css");
 
 /* Base */
@@ -11,6 +11,10 @@ body {
 	grid-template-columns: minmax(0, 1fr);
 }
 
+main, header {
+	padding-block: var(--pico-block-spacing-vertical); /* some padding to make blades less compact and more like Pico */
+}
+
 :root {
 	--pico-font-size: 16px;
 	--post-content: 35rem;
@@ -20,6 +24,13 @@ body {
 
 a:link {
 	text-decoration: none;
+}
+
+/* Override Blades' default behavior of changing inline icons back to Pico's rules */
+a:not(.does-not-exist) > img {
+	max-width: 100%;
+	height: auto;
+	margin-block-start: 0;
 }
 
 .container-fluid {

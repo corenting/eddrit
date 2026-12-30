@@ -588,6 +588,34 @@ def _post(node: Any) -> dict | None:
             ]
         }
 
+    animated = media.get("animated")
+    if isinstance(animated, dict):
+        variants = {}
+        mp4 = animated.get("mp4_source")
+        if mp4:
+            variants["mp4"] = {
+                "source": {
+                    "url": mp4.get("url"),
+                    "width": (mp4.get("dimensions") or {}).get("width"),
+                    "height": (mp4.get("dimensions") or {}).get("height"),
+                }
+            }
+        gif = animated.get("gif_source")
+        if gif:
+            variants["gif"] = {
+                "source": {
+                    "url": gif.get("url"),
+                    "width": (gif.get("dimensions") or {}).get("width"),
+                    "height": (gif.get("dimensions") or {}).get("height"),
+                }
+            }
+
+        if variants:
+            # animated should always occur with still -> preview.images[0] should always already exist
+            #   but to be sure: create if path does not exist
+            image = data.setdefault("preview", {}).setdefault("images", [{}])[0]
+            image["variants"] = variants
+
     streaming = media.get("streaming")
     if isinstance(streaming, dict):
         # Reddit's copies of external videos give an MP4 as hlsUrl too,

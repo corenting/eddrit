@@ -635,7 +635,7 @@ def _post(node: Any) -> dict | None:
             for item in gallery_items
         }
 
-    parent = _post(node.get("crosspostRoot") or {})
+    parent = _post((node.get("crosspostRoot") or {}).get("post"))
     if parent is not None:
         data["crosspost_parent_list"] = [parent["data"]]
 

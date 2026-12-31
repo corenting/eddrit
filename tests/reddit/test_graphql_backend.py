@@ -268,3 +268,61 @@ def test_video_fallback_url_prefers_the_muxed_mp4() -> None:
     }
 
     assert graphql._video_fallback_url(node, {}) == "https://x/m.mp4"
+
+def test_crosspost() -> None:
+    from eddrit.reddit import parser
+
+    response = load_fixture("post_crosspost.json")
+    posts = response["data"]["postsInfoByIds"]
+    post = graphql._post(posts[0])
+    assert post is not None
+    data = post["data"]
+    assert data is not None
+
+    # post must have `crosspost_parent_list` with corresponding crosspost data
+    assert "crosspost_parent_list" in data and len(data["crosspost_parent_list"]) > 0
+    crosspost = data["crosspost_parent_list"][0]
+    assert crosspost is not None
+    # Note: graphql id has leading `t3_`, but converted post does NOT
+    assert crosspost["id"] == "1ywnj5j"
+    # post and containing crosspost have different ids
+    assert crosspost["id"] != data["id"]
+
+    # The reshaped post must be parseable by the regular eddrit parser
+    parsed = parser.parse_post(data)
+    assert parsed.id
+
+def test_gif() -> None:
+    from eddrit.reddit import parser
+
+    response = load_fixture("post_gif.json")
+    posts = response["data"]["postsInfoByIds"]
+    post = graphql._post(posts[0])
+    assert post is not None
+    data = post["data"]
+    assert data is not None
+
+    # graphql has mp4 & gif in `media.animated`
+    # we put these in preview.images[0].variants
+    images: list | None = data.get("preview", {}).get("images")
+    assert images is not None and len(images) > 0
+    image:dict = images[0]
+    # source is from `still`
+    assert image.get("source") is not None
+    variants: dict | None = image.get("variants")
+    assert variants is not None
+
+    mp4 = variants.get("mp4")
+    assert mp4 is not None
+    source = mp4.get("source")
+    assert source is not None
+    assert "format=mp4" in source["url"]
+
+    gif = variants.get("gif")
+    assert gif is not None
+    source = gif.get("source")
+    assert source is not None
+
+    # The reshaped post must be parseable by the regular eddrit parser
+    parsed = parser.parse_post(data)
+    assert parsed.id

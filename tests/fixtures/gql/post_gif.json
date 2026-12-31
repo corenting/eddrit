@@ -1,0 +1,266 @@
+{
+  "data": {
+    "postsInfoByIds": [
+      {
+        "__typename": "SubredditPost",
+        "authorCommunityBadge": null,
+        "authorFlair": null,
+        "authorInfo": {
+          "__typename": "Redditor",
+          "accountType": "USER",
+          "attributes": {},
+          "iconSmall": {
+            "__typename": "MediaSource",
+            "dimensions": {
+              "height": 50,
+              "width": 50
+            },
+            "url": "https://preview.redd.it/snoovatar/avatars/d8ec34c0-c1cd-4126-8fd6-3f4662e718a9-headshot.png?width=50&height=50&auto=webp&s=7f11814af0618f88105e119f59b38a9129831d8e"
+          },
+          "id": "t2_n86h73a2",
+          "isBlocked": false,
+          "isCakeDayNow": false,
+          "name": "Kthulhu_for_humanity",
+          "newIcon": {
+            "__typename": "MediaSource",
+            "dimensions": {
+              "height": 256,
+              "width": 256
+            },
+            "url": "https://preview.redd.it/snoovatar/avatars/d8ec34c0-c1cd-4126-8fd6-3f4662e718a9-headshot.png?auto=webp&s=5b405399995e81db3fcab2eca89d71976527676a"
+          },
+          "profile": {
+            "isNsfw": true
+          },
+          "snoovatarIcon": {
+            "__typename": "MediaSource",
+            "dimensions": {
+              "height": 600,
+              "width": 380
+            },
+            "url": "https://i.redd.it/snoovatar/avatars/d8ec34c0-c1cd-4126-8fd6-3f4662e718a9.png"
+          }
+        },
+        "awardings": [],
+        "commentCount": 0,
+        "content": null,
+        "createdAt": "2026-10-23T23:26:36.779000+0000",
+        "crosspostRoot": null,
+        "crowdControlLevel": "OFF",
+        "distinguishedAs": null,
+        "domain": "i.redd.it",
+        "editedAt": null,
+        "flair": null,
+        "gallery": null,
+        "id": "t3_1xdtblz",
+        "isArchived": false,
+        "isCommercialCommunication": false,
+        "isContestMode": false,
+        "isCrosspostable": false,
+        "isCrowdControlFilterEnabled": false,
+        "isFollowed": false,
+        "isGildable": true,
+        "isHidden": false,
+        "isLocked": false,
+        "isNsfw": false,
+        "isPollIncluded": false,
+        "isSaved": false,
+        "isScoreHidden": false,
+        "isSelfPost": false,
+        "isSpoiler": false,
+        "isStickied": false,
+        "isThumbnailEnabled": true,
+        "isTranslatable": false,
+        "isTranslated": false,
+        "languageCode": "en",
+        "media": {
+          "__typename": "Media",
+          "animated": {
+            "__typename": "AnimatedMedia",
+            "gif_large": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 320,
+                "width": 320
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=320&height=320&auto=webp&s=b6634099231ded299a840bb11f0d251e92560c97"
+            },
+            "gif_medium": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 216,
+                "width": 216
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=216&height=216&auto=webp&s=f8852aac04183963c13e9b807a6cadcc5cd689c0"
+            },
+            "gif_small": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 108,
+                "width": 108
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=108&height=108&auto=webp&s=2f9c3cfb4b8dc3237b95fcf1b626489771281b79"
+            },
+            "gif_source": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 450,
+                "width": 450
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?auto=webp&s=932643f274760343c8335e92f4c7e104c970af76"
+            },
+            "gif_xlarge": null,
+            "gif_xxlarge": null,
+            "gif_xxxlarge": null,
+            "mp4_large": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 320,
+                "width": 320
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=320&format=mp4&s=add8b9beb94680985246062b27aaefcef16c6c41"
+            },
+            "mp4_medium": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 216,
+                "width": 216
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=216&format=mp4&s=561d803edd503e6ef2d927d19f7915de1e2cae7a"
+            },
+            "mp4_small": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 108,
+                "width": 108
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=108&format=mp4&s=1fe1d288a322e782f6b3e209ef9d664adf82f79a"
+            },
+            "mp4_source": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 450,
+                "width": 450
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=450&format=mp4&s=64ed1cc52562e3680e0b12af3fde23188a05a542"
+            },
+            "mp4_xlarge": null,
+            "mp4_xxlarge": null,
+            "mp4_xxxlarge": null
+          },
+          "download": null,
+          "obfuscated_still": {
+            "__typename": "StillMedia",
+            "large": null,
+            "medium": null,
+            "small": null,
+            "source": null,
+            "xlarge": null,
+            "xxlarge": null,
+            "xxxlarge": null
+          },
+          "packagedMedia": null,
+          "previewMediaId": "sg42e5rvwaxh1",
+          "still": {
+            "__typename": "StillMedia",
+            "large": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 320,
+                "width": 320
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=320&format=png8&s=f76fdc01b262e4bc4de799b0838f3b1f2dc75a4e"
+            },
+            "medium": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 216,
+                "width": 216
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=216&format=png8&s=4baf64ce7d3d0bc4d9dd7e9c8f585d9b9e9420fd"
+            },
+            "small": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 108,
+                "width": 108
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?width=108&format=png8&s=c1d84241c751cd98f9d09ba7990915d06e5b7ad5"
+            },
+            "source": {
+              "__typename": "MediaSource",
+              "dimensions": {
+                "height": 450,
+                "width": 450
+              },
+              "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?format=png8&s=fdfa092b4ee2bff95774d18c0ec0cad118bdd20e"
+            },
+            "xlarge": null,
+            "xxlarge": null,
+            "xxxlarge": null
+          },
+          "streaming": null,
+          "typeHint": "GIFVIDEO",
+          "video": null
+        },
+        "moderationInfo": null,
+        "outboundLink": {
+          "expiresAt": "2026-12-31T20:09:34.262161+0000",
+          "url": "https://i.redd.it/sg42e5rvwaxh1.gif"
+        },
+        "permalink": "/r/gif/comments/1xdtblz/gifs_that_make_you_think_dafuq/",
+        "poll": null,
+        "postEventInfo": null,
+        "postHint": "IMAGE",
+        "postTitle": "GIFs that make you think dafuq",
+        "removedByCategory": null,
+        "score": 34,
+        "subreddit": {
+          "__typename": "Subreddit",
+          "communityStatus": null,
+          "id": "t5_2qmfx",
+          "isNsfw": false,
+          "isQuarantined": false,
+          "isSubscribed": false,
+          "isThumbnailsEnabled": true,
+          "isTitleSafe": true,
+          "isUserBanned": false,
+          "modPermissions": null,
+          "name": "gif",
+          "prefixedName": "r/gif",
+          "styles": {
+            "backgroundColor": "#FFFFFF",
+            "bannerBackgroundImage": "https://styles.redditmedia.com/t5_2qmfx/styles/bannerBackgroundImage_w9gzn9k0qyzz.png?frame=1&auto=webp&s=118edb66634d283a7b4efe1caea226bd5eda8b15",
+            "icon": "https://styles.redditmedia.com/t5_2qmfx/styles/communityIcon_pdsd66at1wtd1.png?width=64&frame=1&auto=webp&s=548365425daf1643e4c18e6c1768f0c369bb9821",
+            "legacyIcon": {
+              "url": "https://b.thumbs.redditmedia.com/ck0CPSydpJHn69Y68m_nIZeLOpQw_jqbP9C_-FoOuqg.png"
+            },
+            "legacyPrimaryColor": "#0079D3",
+            "primaryColor": "#0080FF"
+          },
+          "subscribersCount": 245004,
+          "tippingStatus": null,
+          "title": "r/Gif (no S)",
+          "type": "PUBLIC",
+          "whitelistStatus": "ALL_ADS"
+        },
+        "suggestedCommentSort": "CONFIDENCE",
+        "thumbnail": {
+          "__typename": "MediaSource",
+          "dimensions": {
+            "height": 140,
+            "width": 140
+          },
+          "url": "https://preview.redd.it/sg42e5rvwaxh1.gif?frame=1&width=140&height=140&auto=webp&s=2f767a19407e8ca89a7dd503473d0d2828d4f651"
+        },
+        "translatedLanguage": null,
+        "upvoteRatio": 0.75,
+        "url": "https://i.redd.it/sg42e5rvwaxh1.gif",
+        "voteState": "NONE"
+      }
+    ]
+  },
+  "extensions": {
+    "traceID": "82f81f9e8dfb9a509c1414b2fd04dfac"
+  }
+}

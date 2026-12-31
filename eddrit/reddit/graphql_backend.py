@@ -85,7 +85,8 @@ class GraphQLBackend:
 
         return models.PostWithComments(
             # pyrefly: ignore[bad-argument-type]
-            **asdict(post), comments=parser.parse_comments_tree(res[1]["data"])
+            **asdict(post),
+            comments=parser.parse_comments_tree(res[1]["data"]),
         )
 
     async def get_comments(

@@ -291,3 +291,38 @@ def test_crosspost() -> None:
     # The reshaped post must be parseable by the regular eddrit parser
     parsed = parser.parse_post(data)
     assert parsed.id
+
+def test_gif() -> None:
+    from eddrit.reddit import parser
+
+    response = load_fixture("post_gif.json")
+    posts = response["data"]["postsInfoByIds"]
+    post = graphql._post(posts[0])
+    assert post is not None
+    data = post["data"]
+    assert data is not None
+
+    # graphql has mp4 & gif in `media.animated`
+    # we put these in preview.images[0].variants
+    images: list | None = data.get("preview", {}).get("images")
+    assert images is not None and len(images) > 0
+    image:dict = images[0]
+    # source is from `still`
+    assert image.get("source") is not None
+    variants: dict | None = image.get("variants")
+    assert variants is not None
+
+    mp4 = variants.get("mp4")
+    assert mp4 is not None
+    source = mp4.get("source")
+    assert source is not None
+    assert "format=mp4" in source["url"]
+
+    gif = variants.get("gif")
+    assert gif is not None
+    source = gif.get("source")
+    assert source is not None
+
+    # The reshaped post must be parseable by the regular eddrit parser
+    parsed = parser.parse_post(data)
+    assert parsed.id

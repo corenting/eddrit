@@ -16,7 +16,7 @@ from eddrit.models.post import (
     PostWithComments,
     VideoPostContent,
 )
-from eddrit.models.settings import Settings
+from eddrit.models.settings import CommentSortingMode, Settings
 from eddrit.models.subreddit import (
     Subreddit,
     SubredditSortingMode,

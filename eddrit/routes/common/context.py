@@ -6,13 +6,43 @@ from urllib.parse import urlparse
 from starlette.requests import Request
 
 from eddrit import models
-from eddrit.models.settings import LayoutMode, LineHeightMode, Theme, ThumbnailsMode
+from eddrit.models.settings import (
+    CommentSortingMode,
+    LayoutMode,
+    LineHeightMode,
+    Theme,
+    ThumbnailsMode,
+)
 from eddrit.routes.common.cookies import (
     get_bool_setting_value_from_cookie,
     get_enum_setting_value_from_cookie,
 )
 
 EnumTypeVar = TypeVar("EnumTypeVar", bound=Enum)
+
+
+def get_default_comment_sort(cookies: dict[str, str]) -> CommentSortingMode:
+    """Get default comment sorting mode from cookies."""
+    return get_enum_setting_value_from_cookie(
+        cookies,
+        "default_comment_sort",
+        CommentSortingMode,
+        CommentSortingMode.BEST,
+    )
+
+
+def get_comment_sorting_mode(request: Request) -> CommentSortingMode:
+    """Get comment sorting mode from optional query parameter or default cookie."""
+    default_sort = get_default_comment_sort(request.cookies)
+    sort_param = request.query_params.get("sort")
+    if not sort_param:
+        return default_sort
+    if sort_param == "best":
+        return CommentSortingMode.BEST
+    try:
+        return CommentSortingMode(sort_param)
+    except ValueError:
+        return default_sort
 
 
 def get_templates_common_context(
@@ -43,6 +73,7 @@ def get_templates_common_context(
     line_height = get_enum_setting_value_from_cookie(
         cookies_source, "line_height", LineHeightMode, LineHeightMode.COMPACT
     )
+    default_comment_sort = get_default_comment_sort(cookies_source)
 
     settings = models.Settings(
         layout=layout,
@@ -55,6 +86,7 @@ def get_templates_common_context(
         ),
         theme=theme,
         line_height=line_height,
+        default_comment_sort=default_comment_sort,
     )
 
     return {

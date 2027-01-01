@@ -2,7 +2,10 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 from starlette.routing import Route
 
-from eddrit.routes.common.context import get_templates_common_context
+from eddrit.routes.common.context import (
+    get_comment_sorting_mode,
+    get_templates_common_context,
+)
 from eddrit.templates import templates
 
 
@@ -20,8 +23,9 @@ async def comments(request: Request) -> Response:
     if not comment_id or not subreddit_name or not post_id:
         return PlainTextResponse(None, status_code=400)
 
+    comment_sort = get_comment_sorting_mode(request)
     comments = await request.state.reddit_client.get_comments(
-        subreddit_name, post_id, comment_id
+        subreddit_name, post_id, comment_id, comment_sort=comment_sort
     )
 
     return templates.TemplateResponse(

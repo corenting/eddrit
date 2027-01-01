@@ -7,6 +7,7 @@ from eddrit import models
 from eddrit.models.link import Link
 from eddrit.routes.common.context import (
     get_canonical_url_context,
+    get_comment_sorting_mode,
     get_posts_pages_common_context,
     get_templates_common_context,
 )
@@ -46,8 +47,9 @@ async def subreddit_or_user_post(request: Request) -> Response:
         )
 
     post_id = request.path_params["post_id"]
+    comment_sort = get_comment_sorting_mode(request)
     post = await request.state.reddit_client.get_post(
-        request.path_params["name"], post_id, is_user
+        request.path_params["name"], post_id, is_user, comment_sort=comment_sort
     )
 
     if _should_redirect_to_age_check(request, post.over18):

@@ -29,6 +29,12 @@ selected
 {% endif %}
 {% endmacro %}
 
+{% macro setting_default_comment_sort_selected(comment_sort) %}
+{% if settings.default_comment_sort.value == comment_sort %}
+selected
+{% endif %}
+{% endmacro %}
+
 
 {% set title = "Settings" %}
 
@@ -110,6 +116,20 @@ selected
                     setting_thumbnails_mode_checked("subreddit_preference") }} />
                 <label for="subreddit_preference">Show thumbnails based on that subreddit's media preferences</label>
             </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Default comment sort</legend>
+            <label for="default_comment_sort">
+                <select name="default_comment_sort" id="default_comment_sort">
+                    <option {{ setting_default_comment_sort_selected("confidence") }} value="confidence">Best</option>
+                    <option {{ setting_default_comment_sort_selected("top") }} value="top">Top</option>
+                    <option {{ setting_default_comment_sort_selected("new") }} value="new">New</option>
+                    <option {{ setting_default_comment_sort_selected("controversial") }} value="controversial">Controversial</option>
+                    <option {{ setting_default_comment_sort_selected("old") }} value="old">Old</option>
+                </select>
+                Choose the default sorting order for comments on posts
+            </label>
         </fieldset>
 
         <fieldset>

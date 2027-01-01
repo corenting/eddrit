@@ -268,3 +268,45 @@ def test_video_fallback_url_prefers_the_muxed_mp4() -> None:
     }
 
     assert graphql._video_fallback_url(node, {}) == "https://x/m.mp4"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("comment_sort", "expected_sort_type"),
+    [
+        ("confidence", "CONFIDENCE"),
+        ("top", "TOP"),
+        ("new", "NEW"),
+        ("controversial", "CONTROVERSIAL"),
+        ("old", "OLD"),
+    ],
+)
+async def test_get_post_and_comments_forwards_sort_type(
+    comment_sort: str, expected_sort_type: str
+) -> None:
+    import httpx
+
+    from eddrit.models.settings import CommentSortingMode
+
+    posts_fixture = load_fixture("posts_by_ids.json")
+    comments_fixture = load_fixture("post_comments.json")
+    seen_sort_types: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if body["operationName"] == "PostComments":
+            seen_sort_types.append(body["variables"]["sortType"])
+            return httpx.Response(200, json=comments_fixture)
+        return httpx.Response(200, json=posts_fixture)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+        backend = graphql.GraphQLBackend(http_client)
+        sort_mode = CommentSortingMode(comment_sort)
+        await backend.get_post(
+            "AskReddit", "1xe5jpg", is_user=False, comment_sort=sort_mode
+        )
+        await backend.get_comments(
+            "AskReddit", "1xe5jpg", "abc123", comment_sort=sort_mode
+        )
+
+    assert seen_sort_types == [expected_sort_type, expected_sort_type]

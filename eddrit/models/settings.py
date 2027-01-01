@@ -25,6 +25,14 @@ class LineHeightMode(Enum):
     LARGE = "large"
 
 
+class CommentSortingMode(Enum):
+    BEST = "confidence"
+    TOP = "top"
+    NEW = "new"
+    CONTROVERSIAL = "controversial"
+    OLD = "old"
+
+
 @dataclass
 class Settings:
     layout: LayoutMode
@@ -33,3 +41,4 @@ class Settings:
     nsfw_thumbnails: bool
     theme: Theme
     line_height: LineHeightMode
+    default_comment_sort: CommentSortingMode = CommentSortingMode.BEST

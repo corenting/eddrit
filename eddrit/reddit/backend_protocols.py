@@ -80,7 +80,11 @@ class PostWithCommentsProtocol(Protocol):
     """Get a post with its comments tree."""
 
     async def get_post(
-        self, subreddit_or_username: str, post_id: str, is_user: bool
+        self,
+        subreddit_or_username: str,
+        post_id: str,
+        is_user: bool,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> models.PostWithComments: ...
 
 
@@ -89,7 +93,11 @@ class CommentsTreeProtocol(Protocol):
     """Get the comments tree below a comment (comment permalink)."""
 
     async def get_comments(
-        self, subreddit: str, post_id: str, comment_id: str
+        self,
+        subreddit: str,
+        post_id: str,
+        comment_id: str,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> Iterable[models.PostComment | models.PostCommentShowMore]: ...
 
 

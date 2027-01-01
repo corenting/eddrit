@@ -43,6 +43,7 @@ middlewares = [
     Middleware(
         CookiesRefreshMiddleware,
         cookies_to_refresh=[
+            "default_comment_sort",
             "layout",
             "nsfw_popular_all",
             "nsfw_thumbnails",

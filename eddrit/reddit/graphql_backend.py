@@ -69,13 +69,21 @@ class GraphQLBackend:
         self._http_client = http_client
 
     async def get_post(
-        self, subreddit_or_username: str, post_id: str, is_user: bool
+        self,
+        subreddit_or_username: str,
+        post_id: str,
+        is_user: bool,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> models.PostWithComments:
         """
         Get a post with its comments in a subreddit or an user page.
         """
         res = await get_post_and_comments(
-            self._http_client, subreddit_or_username, post_id, is_user=is_user
+            self._http_client,
+            subreddit_or_username,
+            post_id,
+            is_user=is_user,
+            sort=comment_sort.value,
         )
 
         post_children = res[0]["data"]["children"]
@@ -90,12 +98,22 @@ class GraphQLBackend:
         )
 
     async def get_comments(
-        self, subreddit: str, post_id: str, comment_id: str
+        self,
+        subreddit: str,
+        post_id: str,
+        comment_id: str,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
         """
         Get the comments tree below a comment (comment permalink).
         """
-        res = await get_comment_tree(self._http_client, subreddit, post_id, comment_id)
+        res = await get_comment_tree(
+            self._http_client,
+            subreddit,
+            post_id,
+            comment_id,
+            sort=comment_sort.value,
+        )
 
         return parser.parse_comments_tree(res["data"])
 
@@ -117,7 +135,11 @@ class GraphQLBackend:
 
 
 async def get_post_and_comments(
-    http_client: httpx.AsyncClient, subreddit: str, post_id: str, is_user: bool = False
+    http_client: httpx.AsyncClient,
+    subreddit: str,
+    post_id: str,
+    is_user: bool = False,
+    sort: str = "confidence",
 ) -> list:
     """
     Get a post and its comments, as the JSON API does for a post page.
@@ -126,7 +148,7 @@ async def get_post_and_comments(
     """
     post, (comments, info) = await asyncio.gather(
         _posts_by_ids(http_client, [f"t3_{post_id}"]),
-        _comments(http_client, subreddit, post_id, is_user=is_user),
+        _comments(http_client, subreddit, post_id, sort=sort, is_user=is_user),
     )
     # PostsByIds drops posts their author deleted; PostComments still has the title
     if not post["data"]["children"]:
@@ -142,6 +164,7 @@ async def get_comment_tree(
     post_id: str,
     comment_id: str,
     is_user: bool = False,
+    sort: str = "confidence",
 ) -> dict:
     """
     Get the comment tree starting at the given comment, as the JSON API
@@ -150,7 +173,12 @@ async def get_comment_tree(
     Returns the comments listing of the JSON API response.
     """
     (_, info) = await _comments(
-        http_client, subreddit, post_id, comment_id=comment_id, is_user=is_user
+        http_client,
+        subreddit,
+        post_id,
+        comment_id=comment_id,
+        sort=sort,
+        is_user=is_user,
     )
     return _listing(_comment_forest(info, post_id, subreddit, is_user))
 

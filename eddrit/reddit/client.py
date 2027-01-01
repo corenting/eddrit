@@ -209,19 +209,31 @@ class RedditClient:
         )
 
     async def get_post(
-        self, subreddit_or_username: str, post_id: str, is_user: bool
+        self,
+        subreddit_or_username: str,
+        post_id: str,
+        is_user: bool,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> models.PostWithComments:
         return await self._dispatch(
             PostWithCommentsProtocol,
-            lambda backend: backend.get_post(subreddit_or_username, post_id, is_user),
+            lambda backend: backend.get_post(
+                subreddit_or_username, post_id, is_user, comment_sort
+            ),
         )
 
     async def get_comments(
-        self, subreddit: str, post_id: str, comment_id: str
+        self,
+        subreddit: str,
+        post_id: str,
+        comment_id: str,
+        comment_sort: models.CommentSortingMode = models.CommentSortingMode.BEST,
     ) -> Iterable[models.PostComment | models.PostCommentShowMore]:
         return await self._dispatch(
             CommentsTreeProtocol,
-            lambda backend: backend.get_comments(subreddit, post_id, comment_id),
+            lambda backend: backend.get_comments(
+                subreddit, post_id, comment_id, comment_sort
+            ),
         )
 
     async def get_wiki_page(self, subreddit: str, page_name: str) -> models.WikiPage:
